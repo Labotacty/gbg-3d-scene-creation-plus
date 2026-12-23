@@ -23,7 +23,7 @@ const gameCameraFile = "src/game-camera.js";
 let template = await readFile(templateFile, "utf8");
 const styles = await readFile(stylesFile, "utf8");
 function embedModule(source) {
-  return source.replace(/^export /gm, "").trim();
+  return source.replace(/^import .* from "\.\/scene-loading\.js";\r?\n/gm, "").replace(/^export /gm, "").trim();
 }
 
 const localizationModule = await readFile(localizationFile, "utf8");

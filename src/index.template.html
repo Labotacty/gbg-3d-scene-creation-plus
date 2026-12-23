@@ -923,6 +923,7 @@
       };
       const gameCameraFovInput = document.getElementById("game-camera-fov");
       const sceneStorageKey = "gbg_scene_plus_save";
+      let autosavePaused = false;
       let gameCameraData;
       let activeGameMarker = null;
       let previousObjectMode = null;
@@ -2053,17 +2054,22 @@
       }
       function applyUI(a = !1) {
         if (selectedObject) {
-          var r = (e) => parseFloat(document.getElementById(e + "_n").value),
-            n = new THREE.Vector3(r("px"), r("py"), r("pz")),
-            l = document.getElementById("globalEulerOrder").value,
-            s = new THREE.Euler(
-              THREE.MathUtils.degToRad(r("rx")),
-              THREE.MathUtils.degToRad(r("ry")),
-              THREE.MathUtils.degToRad(r("rz")),
-              l,
-            );
+          const useProxy = hasMultipleSelection() || selectedObject.userData.type === "group";
+          const position = useProxy ? groupProxy.position : selectedObject.position;
+          const rotation = useProxy ? groupProxy.rotation : selectedObject.rotation;
+          const order = document.getElementById("globalEulerOrder").value;
+          const numberInput = (id, fallback) => sceneNumber(document.getElementById(id + "_n").value, fallback);
+          let n = new THREE.Vector3(
+            numberInput("px", position.x), numberInput("py", position.y), numberInput("pz", position.z),
+          );
+          const s = new THREE.Euler(
+            THREE.MathUtils.degToRad(numberInput("rx", THREE.MathUtils.radToDeg(rotation.x))),
+            THREE.MathUtils.degToRad(numberInput("ry", THREE.MathUtils.radToDeg(rotation.y))),
+            THREE.MathUtils.degToRad(numberInput("rz", THREE.MathUtils.radToDeg(rotation.z))),
+            order,
+          );
           n.clampScalar(-100, 100);
-          if (hasMultipleSelection() || "group" === selectedObject.userData.type) {
+          if (useProxy) {
             let t = new THREE.Vector3().subVectors(n, groupProxy.position),
               o = [];
             (hasMultipleSelection()
@@ -2103,7 +2109,7 @@
               selectedObject.rotation.copy(s),
               selectedObject.updateMatrixWorld(),
               selectedObject.getWorldPosition(groupProxy.position),
-              groupProxy.rotation.set(-s.x, -s.y, s.z, l),
+              groupProxy.rotation.set(-s.x, -s.y, s.z, order),
               groupProxy.scale.copy(selectedObject.scale));
           (syncUI(), a && !isLoading && commitState());
         }
@@ -2478,88 +2484,93 @@
           gridSize: document.getElementById("gridSizeInput").value,
         }),
       });
-      function showSceneLoadError(error) {
+      function showSceneLoadError(error, extra = "") {
         const message = error instanceof SceneFileError
           ? tr(error.key, error.params)
           : tr("error.sceneRead");
-        alert(tr("error.loadScene", { message }));
+        alert([tr("error.loadScene", { message }), extra].filter(Boolean).join("\n"));
       }
 
-      async function load(json, historyAssets) {
+      async function load(json, historyAssets, { resumeAutosave = false } = {}) {
         const e = parseSceneFile(json);
         isLoading = !0;
-        const o = selectedObject?.uuid;
-        setGameCamera(e.camera);
-        textureAssets.clear();
-        registerTextureAssets(historyAssets ?? e.textureAssets);
-        let a = [];
-        (worldLHS.traverse((e) => {
-          e.userData.isEditorObj && a.push(e);
-        }),
-          a.forEach((e) => e.parent.remove(e)));
-        var r = e.globals;
-        ((document.getElementById("sunDir_n").value = document.getElementById(
-          "sunDir_s",
-        ).value =
-          r.sunDir),
-          (document.getElementById("sunHeight_n").value =
-            document.getElementById("sunHeight_s").value =
-              r.sunHeight),
-          (document.getElementById("globalEulerOrder").value = r.euler),
-          (groupProxy.rotation.order = r.euler),
-          (document.getElementById("globalRenderMode").value =
-            globalRenderMode =
-              r.renderMode),
-          (document.getElementById("floorColor").value = r.floorColor),
-          (document.getElementById("floorVisible").checked = r.floorVis),
-          (document.getElementById("floorAlpha").value = r.floorAlpha),
-          (document.getElementById("showGridHelper").checked = r.gridVis),
-          (document.getElementById("showGizmoHint").checked = r.uiVis),
-          (document.getElementById("showAxisHelper").checked = r.axisVis),
-          (document.getElementById("showShadows").checked =
-            void 0 === r.shadowVis || r.shadowVis),
-          (document.getElementById("gridSizeInput").value =
-            r.gridSize || "0.80"));
-        let n = new Map();
-        (e.objects.forEach((e) => {
-          "group" === e.type ? addGroup(e) : addObject(e.type, e);
-          var t =
-            worldLHS.getObjectByProperty("uuid", e.uuid) ||
-            worldLHS.children[worldLHS.children.length - 1];
-          t && ((t.uuid = e.uuid), n.set(e.uuid, t));
-        }),
-        e.objects.forEach((e) => {
-            var t;
-            if ("root" !== e.parent && ((t = n.get(e.uuid)), (e = n.get(e.parent)), t) && e && e !== t) {
-              e.updateWorldMatrix(true, false);
-              t.parent.updateWorldMatrix(true, false);
-              // Neutral editor groups share the root transform, so keep the record's exact size.
-              if (e.matrixWorld.equals(t.parent.matrixWorld)) e.add(t);
-              else e.attach(t);
-            }
+        try {
+          const o = selectedObject?.uuid;
+          setGameCamera(e.camera);
+          textureAssets.clear();
+          registerTextureAssets(historyAssets ?? e.textureAssets);
+          let a = [];
+          (worldLHS.traverse((e) => {
+            e.userData.isEditorObj && a.push(e);
           }),
-          await Promise.all(
-            [...n.values()]
-              .filter(
-                (e) =>
-                  e.userData.texturePreview ||
-                  e.userData.texturePreviews?.length,
-              )
-              .map((e) => texturePreviewManager.refresh(e)),
-          ),
-          (floor.visible = r.floorVis),
-          floor.material.color.set(r.floorColor),
-          (floor.material.opacity = r.floorAlpha / 100),
-          (gridHelper.visible = r.gridVis),
-          (document.getElementById("gizmo-hint").style.display = r.uiVis
-            ? "flex"
-            : "none"),
-          (axisGroup.visible = r.axisVis),
-          updateSun(),
-          refreshTree(),
-          selectObject((o && worldLHS.getObjectByProperty("uuid", o)) || null),
-          (isLoading = !1),
-          historyAssets ? autoSave() : commitState());
+            a.forEach((e) => e.parent.remove(e)));
+          var r = e.globals;
+          ((document.getElementById("sunDir_n").value = document.getElementById(
+            "sunDir_s",
+          ).value =
+            r.sunDir),
+            (document.getElementById("sunHeight_n").value =
+              document.getElementById("sunHeight_s").value =
+                r.sunHeight),
+            (document.getElementById("globalEulerOrder").value = r.euler),
+            (groupProxy.rotation.order = r.euler),
+            (document.getElementById("globalRenderMode").value =
+              globalRenderMode =
+                r.renderMode),
+            (document.getElementById("floorColor").value = r.floorColor),
+            (document.getElementById("floorVisible").checked = r.floorVis),
+            (document.getElementById("floorAlpha").value = r.floorAlpha),
+            (document.getElementById("showGridHelper").checked = r.gridVis),
+            (document.getElementById("showGizmoHint").checked = r.uiVis),
+            (document.getElementById("showAxisHelper").checked = r.axisVis),
+            (document.getElementById("showShadows").checked =
+              void 0 === r.shadowVis || r.shadowVis),
+            (document.getElementById("gridSizeInput").value =
+              r.gridSize || "0.80"));
+          let n = new Map();
+          (e.objects.forEach((e) => {
+            "group" === e.type ? addGroup(e) : addObject(e.type, e);
+            var t =
+              worldLHS.getObjectByProperty("uuid", e.uuid) ||
+              worldLHS.children[worldLHS.children.length - 1];
+            t && ((t.uuid = e.uuid), n.set(e.uuid, t));
+          }),
+          e.objects.forEach((e) => {
+              var t;
+              if ("root" !== e.parent && ((t = n.get(e.uuid)), (e = n.get(e.parent)), t) && e && e !== t) {
+                e.updateWorldMatrix(true, false);
+                t.parent.updateWorldMatrix(true, false);
+                // Neutral editor groups share the root transform, so keep the record's exact size.
+                if (e.matrixWorld.equals(t.parent.matrixWorld)) e.add(t);
+                else e.attach(t);
+              }
+            }),
+            await Promise.all(
+              [...n.values()]
+                .filter(
+                  (e) =>
+                    e.userData.texturePreview ||
+                    e.userData.texturePreviews?.length,
+                )
+                .map((e) => texturePreviewManager.refresh(e)),
+            ),
+            (floor.visible = r.floorVis),
+            floor.material.color.set(r.floorColor),
+            (floor.material.opacity = r.floorAlpha / 100),
+            (gridHelper.visible = r.gridVis),
+            (document.getElementById("gizmo-hint").style.display = r.uiVis
+              ? "flex"
+              : "none"),
+            (axisGroup.visible = r.axisVis),
+            updateSun(),
+            refreshTree(),
+            selectObject((o && worldLHS.getObjectByProperty("uuid", o)) || null));
+        } finally {
+          isLoading = false;
+        }
+        if (resumeAutosave) autosavePaused = false;
+        if (historyAssets) autoSave();
+        else commitState();
       }
       async function importAsset(e, o) {
         let assetFile;
@@ -2862,10 +2873,10 @@
       }
       function updateSun() {
         var e = THREE.MathUtils.degToRad(
-            parseFloat(document.getElementById("sunDir_n").value),
+            sceneNumber(document.getElementById("sunDir_n").value, Number(document.getElementById("sunDir_s").value)),
           ),
           t = THREE.MathUtils.degToRad(
-            parseFloat(document.getElementById("sunHeight_n").value),
+            sceneNumber(document.getElementById("sunHeight_n").value, Number(document.getElementById("sunHeight_s").value)),
           ),
           t =
             (sunLight.position.set(
@@ -2959,7 +2970,7 @@
             URL.revokeObjectURL(t));
         }),
         (window.autoSave = () => {
-          isLoading ||
+          isLoading || autosavePaused ||
             localStorage.setItem(
               sceneStorageKey,
               serialize({ includeTextureAssets: !0 }),
@@ -3013,7 +3024,7 @@
           target.value = "";
           if (!file) return;
           try {
-            await load(await file.text());
+            await load(await file.text(), undefined, { resumeAutosave: true });
           } catch (error) {
             showSceneLoadError(error);
           }
@@ -3037,9 +3048,16 @@
           }),
             (t.onchange = commitState),
             (o.oninput = () => {
-              ((t.value = o.value), updateSun());
+              if (Number.isFinite(o.valueAsNumber)) {
+              t.value = o.value;
+              updateSun();
+            }
             }),
-            (o.onchange = commitState));
+            (o.onchange = () => {
+              if (!Number.isFinite(o.valueAsNumber)) o.value = t.value;
+              updateSun();
+              commitState();
+            }));
         }),
         (document.getElementById("globalEulerOrder").onchange = (e) => {
           let t = e.target.value;
@@ -3076,7 +3094,8 @@
         (document.getElementById("showGridHelper").onchange = (e) => {
           ((gridHelper.visible = e.target.checked), commitState());
         }),
-        (document.getElementById("gridSizeInput").onchange = (e) => {
+        (document.getElementById("gridSizeInput").onchange = ({ target }) => {
+          target.value = normalizeSceneGlobals({ gridSize: target.value }).gridSize;
           commitState();
         }),
         (document.getElementById("showAxisHelper").onchange = (e) => {
@@ -3390,8 +3409,10 @@
             try {
               await load(source);
             } catch (error) {
-              showSceneLoadError(error);
+              autosavePaused = true;
+              showSceneLoadError(error, tr("error.autosavePaused"));
               updateSun();
+              commitState();
             }
           } else {
             updateSun();

@@ -38,7 +38,7 @@ The ZIP is a manual reference. Apply the textures manually in the game. Preview 
 
 1. Install Node.js 24 with npm, then run `npm install` in the extracted project folder. The standalone HTML editor does not require installation.
 2. Open this folder as the project in Claude Code or Codex. Claude Code uses `.mcp.json`, and Codex uses `.codex/config.toml`. Follow the client prompts to review the project and enable the `gbg-scene` MCP server. [Claude Code setup](https://code.claude.com/docs/en/mcp) · [Codex setup](https://learn.chatgpt.com/docs/extend/mcp?surface=cli)
-3. Ask the AI for a scene. The AI follows [AGENTS.md](AGENTS.md) to create, validate, and save it as JSON inside the project using MCP.
+3. Ask the AI for a scene. The AI follows [AGENTS.md](AGENTS.md) to create, validate, and save it as JSON under the project data/ folder using MCP.
 
 Example prompts
 

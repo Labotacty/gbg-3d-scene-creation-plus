@@ -70,7 +70,11 @@ assert.equal(savedScene.objects[1].collisionEnabled, true);
 assert.ok(!("movableEnabled" in scene.objects[1]));
 assert.equal(savedScene.objects[1].movableEnabled, true);
 
-assert.deepEqual(scene.globals, { euler: "ZYX", gridSize: "0.80" });
+assert.deepEqual(scene.globals, {
+  euler: "ZYX", gridSize: "0.80", sunDir: "45", sunHeight: "45", floorAlpha: "100",
+  floorVis: false, gridVis: true, uiVis: true, axisVis: false, shadowVis: true,
+  renderMode: "colors", floorColor: "#ffffff",
+});
 assert.equal(scene.objects.length, 2);
 assert.deepEqual(scene.objects[0].pos, [0, 0, 0], "groups retain neutral transforms");
 assert.deepEqual(scene.objects[0].scl, [1, 1, 1]);
@@ -89,3 +93,11 @@ assert.deepEqual(normalizeGameCamera({ pos: [110, null, -105], fovH: 180 }), {
 assert.ok(Math.abs(horizontalToVerticalFov(90) - 58.715507085582544) < 1e-10);
 
 console.log("PASS: scene serialization hierarchy, rounding, and group compatibility");
+
+cube.position.x = NaN;
+cube.rotation.y = NaN;
+cube.scale.z = Infinity;
+const repaired = JSON.parse(serialize()).objects[1];
+assert.equal(repaired.pos[0], 0);
+assert.equal(repaired.rot[1], 0);
+assert.equal(repaired.scl[2], 1);

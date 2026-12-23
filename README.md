@@ -38,7 +38,7 @@ ZIP は手作業用です。テクスチャはゲーム内で手作業で貼り�
 
 1. Node.js 24（npm 付き）を用意し、展開したフォルダーの直下で `npm install` を実行します。HTML エディターだけ使う場合はインストール不要です。
 2. このフォルダーをプロジェクトとして Claude Code または Codex で開きます。Claude Code は `.mcp.json`、Codex は `.codex/config.toml` の `gbg-scene` を使います。初回はクライアントの案内に沿って、プロジェクトと MCP を確認してください。 [Claude Code の設定](https://code.claude.com/docs/en/mcp) · [Codex の設定](https://learn.chatgpt.com/docs/extend/mcp?surface=cli)
-3. AI に作りたいシーンを頼みます。AI は [AGENTS.md](AGENTS.md) の手順に沿って MCP で作成・検証し、フォルダー内にシーン JSON を保存します。
+3. AI に作りたいシーンを頼みます。AI は [AGENTS.md](AGENTS.md) の手順に沿って MCP で作成・検証し、フォルダー内の `data/` にシーン JSON を保存します。
 
 依頼例
 

@@ -27,6 +27,7 @@ import { DEVICE_PNG_PREFIX, DEVICE_TEXTURE_PALETTE } from "../src/device-texture
 import { parseSceneFile } from "../src/scene-loading.js";
 
 const projectRoot = await realpath(fileURLToPath(new URL("../", import.meta.url)));
+const sceneDataRoot = path.join(projectRoot, "data");
 let scene = createGbgScene();
 
 const deviceOption = z.boolean().default(false).describe("Convert to the Switch 64×64 palette and binary transparency");
@@ -107,24 +108,39 @@ function projectPath(requestedPath) {
   return resolved;
 }
 
-async function projectDirectory(directory) {
+function withinSceneData(resolved) {
+  const relative = path.relative(sceneDataRoot, resolved);
+  if (relative === ".." || relative.startsWith(".." + path.sep) || path.isAbsolute(relative)) {
+    throw new Error("Scene saves must stay inside data/.");
+  }
+  return resolved;
+}
+
+async function sceneDirectory(directory) {
+  if (directory === sceneDataRoot) {
+    await mkdir(directory, { recursive: true });
+    return withinSceneData(await realpath(directory));
+  }
   try {
-    return withinProject(await realpath(directory));
+    return withinSceneData(await realpath(directory));
   } catch (error) {
     if (error.code !== "ENOENT") throw error;
-    const parent = await projectDirectory(path.dirname(directory));
+    const parent = await sceneDirectory(path.dirname(directory));
     const target = path.join(parent, path.basename(directory));
     await mkdir(target, { recursive: true });
-    return withinProject(await realpath(target));
+    return withinSceneData(await realpath(target));
   }
 }
 
 async function writeProjectScene(requestedPath, content) {
-  const requested = projectPath(requestedPath);
-  const directory = await projectDirectory(path.dirname(requested));
+  const requested = withinSceneData(projectPath(requestedPath));
+  if (path.extname(requested).toLowerCase() !== ".json" || path.basename(requested).includes(":")) {
+    throw new Error("Use a .json scene filename inside data/.");
+  }
+  const directory = await sceneDirectory(path.dirname(requested));
   const output = path.join(directory, path.basename(requested));
   try {
-    withinProject(await realpath(output));
+    withinSceneData(await realpath(output));
   } catch (error) {
     if (error.code !== "ENOENT") throw error;
   }
@@ -182,7 +198,7 @@ server.registerTool(
   "add_objects",
   {
     title: "Add GBG objects",
-    description: "Add one or more cubes, cylinders, or spheres in a single batch. Rotation values are degrees.",
+    description: "Add cubes, cylinders, or spheres in a batch. Rotation values are degrees. AG3D maps body colors to its fixed palette; see AGENTS.md for the hex values.",
     inputSchema: {
       objects: z.array(z.object({
         type: z.enum(["cube", "cylinder", "sphere"]),
@@ -325,10 +341,11 @@ server.registerTool(
   "assign_texture",
   {
     title: "Assign texture to objects",
-    description: "Assign an existing internal texture to one or more faces on selected cubes, cylinders, or spheres. Later assignments replace only conflicting faces.",
+    description: "Assign an existing internal texture to one or more faces on selected cubes, cylinders, or spheres. Later assignments replace only conflicting faces. Set textureBodyVisible to show or hide the body; new textured objects default to visible.",
     inputSchema: {
       ...selectionShape,
       assetId: z.string(),
+      textureBodyVisible: z.boolean().optional(),
       faces: z.array(face).min(1),
       sizeX: z.number().min(0.1).max(10).default(1),
       sizeY: z.number().min(0.1).max(10).default(1),
@@ -367,7 +384,7 @@ server.registerTool(
   "save_scene",
   {
     title: "Save GBG scene",
-    description: "Validate and save the current scene as JSON inside this project. Default: data/mcp-scene.json.",
+    description: "Validate and save the current scene to a .json file inside data/. Default: data/mcp-scene.json.",
     inputSchema: { path: z.string().default("data/mcp-scene.json") },
     annotations: { destructiveHint: false, idempotentHint: true },
   },

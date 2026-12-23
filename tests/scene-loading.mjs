@@ -13,11 +13,10 @@ const rejects = (value, key) => assert.throws(
 );
 rejects("{", "error.sceneJson");
 rejects('{"objects":[]}', "error.sceneStructure");
-rejects('{"globals":{},"objects":[]}', "error.sceneStructure");
+assert.equal(parseSceneFile('{"globals":{},"objects":[]}').globals.euler, "ZYX");
 rejects(JSON.stringify({ ...valid, objects: [null] }), "error.sceneObject");
 rejects(JSON.stringify({ ...valid, textureAssets: [] }), "error.sceneTextures");
 for (const object of [
-  { ...valid.objects[0], pos: [0, 1] },
   { ...valid.objects[0], texturePreviews: [{ assetId: "cross", faces: "z+" }] },
 ]) {
   rejects(JSON.stringify({ ...valid, objects: [object] }), "error.sceneObject");

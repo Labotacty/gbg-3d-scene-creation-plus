@@ -79,7 +79,9 @@ export function normalizeGbgObject(scene, spec = {}) {
     pos: position.map(round),
     rot: rotation.map(round),
     scl: scale.map(round),
+    ...(typeof spec.textureBodyVisible === "boolean" ? { textureBodyVisible: spec.textureBodyVisible } : {}),
     ...(Array.isArray(spec.texturePreviews) ? { texturePreviews: clone(spec.texturePreviews) } : {}),
+    ...(spec.texturePreview ? { texturePreview: clone(spec.texturePreview) } : {}),
   };
 }
 
@@ -227,6 +229,8 @@ export function assignTextureToObjects(scene, selection, settings) {
     return { object, bindings };
   });
   for (const { object, bindings } of assignments) {
+    const alreadyTextured = getTextureBindings(object).length > 0;
+    object.textureBodyVisible = settings.textureBodyVisible ?? object.textureBodyVisible ?? !alreadyTextured;
     object.texturePreviews = bindings;
     delete object.texturePreview;
   }

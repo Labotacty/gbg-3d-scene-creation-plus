@@ -85,6 +85,7 @@ try {
   assert.equal(saved.saved, scenePath);
   const file = parseSceneFile(await readFile(scenePath, "utf8"));
   assert.equal(file.objects.length, 1);
+  assert.equal(file.objects[0].textureBodyVisible, true);
   assert.equal(Object.keys(file.textureAssets).length, 3);
   assert.ok(file.textureAssets[texture.assetId].data.startsWith("data:image/png;base64,"));
 
@@ -96,6 +97,11 @@ try {
   const rejected = await client.callTool({ name: "save_scene", arguments: { path: path.join(link, "outside.json") } });
   assert.equal(rejected.isError, true);
   await assert.rejects(readFile(path.join(outside, "outside.json")), { code: "ENOENT" });
+  for (const invalidPath of ["index.html", ".mcp.json", "package.json", "examples/unused.json",
+    path.join(testDir, "scene.txt")]) {
+    const blocked = await client.callTool({ name: "save_scene", arguments: { path: invalidPath } });
+    assert.equal(blocked.isError, true, invalidPath);
+  }
   const directEscape = await client.callTool({ name: "load_scene", arguments: { path: "../outside.json" } });
   assert.equal(directEscape.isError, true);
   const loaded = parsed(await client.callTool({ name: "load_scene", arguments: { path: scenePath } }));
@@ -133,12 +139,22 @@ try {
     sizeX: 0.8, sizeY: 1.6, rotation: 30 };
   parsed(await client.callTool({ name: "assign_texture", arguments: { ...deviceArgs, flipX: true, faces: ["y+"] } }));
   parsed(await client.callTool({ name: "assign_texture", arguments: deviceArgs }));
+  parsed(await client.callTool({ name: "assign_texture", arguments: { ...deviceArgs, textureBodyVisible: false } }));
+  const copies = parsed(await client.callTool({
+    name: "create_linear_array", arguments: { ids: deviceArgs.ids, copies: 1, offset: [2, 0, 0] },
+  }));
+  assert.equal(copies.created[0].textureBodyVisible, false);
+  parsed(await client.callTool({
+    name: "assign_texture", arguments: { ...deviceArgs, ids: [copies.created[0].uuid], textureBodyVisible: true },
+  }));
   const deviceCheck = parsed(await client.callTool({ name: "validate_scene", arguments: {} }));
   assert.equal(deviceCheck.valid, true);
-  assert.deepEqual(deviceCheck.minimum, { objects: 2, textures: 3, total: 5 });
+  assert.deepEqual(deviceCheck.minimum, { objects: 3, textures: 3, total: 6 });
   const savedDevice = parsed(await client.callTool({ name: "save_scene", arguments: { path: scenePath } }));
   const deviceScene = parseSceneFile(await readFile(savedDevice.saved, "utf8"));
   assert.equal(deviceScene.textureAssets[device.assetId].device, true);
+  assert.equal(deviceScene.objects[1].textureBodyVisible, false);
+  assert.equal(deviceScene.objects[2].textureBodyVisible, true);
   assert.deepEqual(deviceScene.objects[1].texturePreviews[1], {
     assetId: device.assetId, faces: ["z-", "x-center"], sizeX: 0.8, sizeY: 1.6, rotation: 30, flipX: false, flipY: false,
   });
