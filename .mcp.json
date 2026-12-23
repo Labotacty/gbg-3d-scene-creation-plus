@@ -1,0 +1,9 @@
+{
+  "mcpServers": {
+    "gbg-scene": {
+      "type": "stdio",
+      "command": "node",
+      "args": ["mcp/gbg-scene-server.mjs"]
+    }
+  }
+}

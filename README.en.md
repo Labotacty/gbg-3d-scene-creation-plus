@@ -32,7 +32,21 @@ Each 29-byte record carries shape, color, size, position, and rotation. The reco
 2. In **View Report**, select **Save texture PNGs and placement table as ZIP** and extract the archive.
 3. Use `placements.csv` to redraw each PNG in a Texture Nodon and attach it to the matching object and face. Object numbers follow the order of the 29-byte export. Face IDs such as `z-` and `y-center` use local object axes. Sizes are in meters and rotation is in degrees. Rows with the same PNG name share a drawing.
 
-The ZIP is a manual reference. The distribution omits automatic texture transfer, robot integration, and AI tools. Preview images may need palette or resolution adjustments for the game.
+The ZIP is a manual reference. Apply the textures manually in the game. Preview images may need palette or resolution adjustments for the game.
+
+## Create a scene with AI
+
+1. Install Node.js 24 with npm, then run `npm install` in the extracted project folder. The standalone HTML editor does not require installation.
+2. Open this folder as the project in Claude Code or Codex. Claude Code uses `.mcp.json`, and Codex uses `.codex/config.toml`. Follow the client prompts to review the project and enable the `gbg-scene` MCP server. [Claude Code setup](https://code.claude.com/docs/en/mcp) · [Codex setup](https://learn.chatgpt.com/docs/extend/mcp?surface=cli)
+3. Ask the AI for a scene. The AI follows [AGENTS.md](AGENTS.md) to create, validate, and save it as JSON inside the project using MCP.
+
+Example prompts
+
+- "Build a plaza with eight pillars in a circle. Validate it with MCP and save it to `data/plaza.json`."
+- "Place red, blue, and yellow spheres on a rectangular platform. Validate the scene with MCP and save it to `data/shapes.json`."
+
+Open `index.html` in a browser and choose **Open Scene** to load the saved JSON. You are responsible for any fees from your AI provider.
+
 
 ## Build and license
 

@@ -7,11 +7,16 @@
   "scripts": {
     "build": "node scripts/build.mjs",
     "serve": "node scripts/serve.mjs",
-    "test": "node --test tests/*.mjs"
+    "test": "node --test tests/*.mjs",
+    "mcp": "node mcp/gbg-scene-server.mjs"
   },
   "devDependencies": {
     "esbuild": "0.25.12",
     "fflate": "0.8.4",
     "three": "0.136.0"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "1.32.3",
+    "zod": "4.6.7"
   }
 }

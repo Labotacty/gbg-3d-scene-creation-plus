@@ -28,6 +28,10 @@ export function parseSceneFile(json) {
     throw new SceneFileError("error.sceneJson");
   }
 
+  return validateSceneStructure(scene);
+}
+
+export function validateSceneStructure(scene) {
   const globals = scene?.globals;
   if (!isSceneRecord(scene) || !isSceneRecord(globals) || !Array.isArray(scene.objects) ||
       !["XYZ", "YXZ", "ZXY", "ZYX", "YZX", "XZY"].includes(globals.euler) ||

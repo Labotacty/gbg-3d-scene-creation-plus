@@ -32,7 +32,21 @@ Borri-es の **GBG 3D Scene Creation** を元にした、Labotacty による非�
 2. **一覧レポート**で **使用テクスチャの PNG と貼り付け表を ZIP 保存**を選び、ZIP を展開します。
 3. `placements.csv` を見ながら、ゲーム内のテクスチャノードンで PNG の絵を描き、対応するモノと面に貼り付けます。モノ番号は29バイトの出力順で、`z-` や `y-center` はモノのローカル軸です。幅・高さはメートル、回転は度です。同じ PNG 名の行は絵を共用できます。
 
-ZIP は手作業用です。テクスチャの自動投入、ロボ連携、AI 用ツールは付属しません。プレビュー用の画像は、実機で使う前に色や解像度の調整が必要な場合があります。
+ZIP は手作業用です。テクスチャはゲーム内で手作業で貼り付けます。プレビュー用の画像は、実機で使う前に色や解像度の調整が必要な場合があります。
+
+## AI で作る
+
+1. Node.js 24（npm 付き）を用意し、展開したフォルダーの直下で `npm install` を実行します。HTML エディターだけ使う場合はインストール不要です。
+2. このフォルダーをプロジェクトとして Claude Code または Codex で開きます。Claude Code は `.mcp.json`、Codex は `.codex/config.toml` の `gbg-scene` を使います。初回はクライアントの案内に沿って、プロジェクトと MCP を確認してください。 [Claude Code の設定](https://code.claude.com/docs/en/mcp) · [Codex の設定](https://learn.chatgpt.com/docs/extend/mcp?surface=cli)
+3. AI に作りたいシーンを頼みます。AI は [AGENTS.md](AGENTS.md) の手順に沿って MCP で作成・検証し、フォルダー内にシーン JSON を保存します。
+
+依頼例
+
+- 「円に沿って柱を8本並べた広場を作って。MCP で検証して `data/plaza.json` に保存して。」
+- 「直方体の台に赤・青・黄の球を並べたシーンを作って。MCP で検証して `data/shapes.json` に保存して。」
+
+完成したら `index.html` をブラウザーで開き、**シーンを開く**から保存された JSON を読み込みます。AI サービスの利用料金は利用者の負担です。
+
 
 ## ビルドとライセンス
 
