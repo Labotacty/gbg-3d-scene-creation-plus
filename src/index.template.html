@@ -462,14 +462,6 @@
               </select>
             </div>
           </div>
-          <div class="ctrl-row collision-control">
-            <label for="obj-collision" data-i18n="properties.collision">Collision</label>
-            <input type="checkbox" id="obj-collision" />
-          </div>
-          <div class="ctrl-row">
-            <label for="obj-movable" data-i18n="properties.movable">Move</label>
-            <input type="checkbox" id="obj-movable" />
-          </div>
           <div class="ctrl-row mobile-only" id="row-prop-visible">
             <label data-i18n="properties.visibility">見える</label>
             <button type="button" id="obj-visible-toggle" aria-pressed="true" onclick="toggleSelectedVisibility()" data-i18n="common.on">ON</button>
@@ -1880,15 +1872,6 @@
         updateSelectionHelpers,
         updateSelectionHelperTransforms,
       } = selectionTools;
-      const objectFlagInputs = [["obj-collision", "collisionEnabled"], ["obj-movable", "movableEnabled"]]
-        .map(([id, key]) => ({ input: document.getElementById(id), key }));
-      for (const { input, key } of objectFlagInputs) {
-        input.addEventListener("change", () => {
-          for (const target of getBatchTargets()) target.userData[key] = input.checked;
-          commitState();
-        });
-      }
-
       function selectObject(e, t = !1) {
         releaseGameMarker();
         (t && e
@@ -1903,14 +1886,6 @@
         var t = document.getElementById("editor-controls"),
           o = document.getElementById("no-selection");
         if (e) {
-          const targets = getBatchTargets();
-          for (const { input, key } of objectFlagInputs) {
-            const hasOn = targets.some((target) => target.userData[key] === true);
-            const hasOff = targets.some((target) => target.userData[key] !== true);
-            input.disabled = targets.length === 0;
-            input.checked = hasOn && !hasOff;
-            input.indeterminate = hasOn && hasOff;
-          }
           ((t.style.display = "block"),
             (o.style.display = "none"),
             (document.getElementById("obj-name").value = e.name));
@@ -2483,6 +2458,7 @@
         return generateArduinoStringFromScene(JSON.parse(serialize()));
       }
       /* __SCENE_SERIALIZATION__ */
+      /* __SCENE_LOADING__ */
       const { serialize } = createSceneSerializer({
         world: worldLHS,
         getCamera: () => gameCameraData,
@@ -2502,10 +2478,17 @@
           gridSize: document.getElementById("gridSizeInput").value,
         }),
       });
-      async function load(e, historyAssets) {
+      function showSceneLoadError(error) {
+        const message = error instanceof SceneFileError
+          ? tr(error.key, error.params)
+          : tr("error.sceneRead");
+        alert(tr("error.loadScene", { message }));
+      }
+
+      async function load(json, historyAssets) {
+        const e = parseSceneFile(json);
         isLoading = !0;
-        var o = selectedObject ? selectedObject.uuid : null,
-          e = JSON.parse(e);
+        const o = selectedObject?.uuid;
         setGameCamera(e.camera);
         textureAssets.clear();
         registerTextureAssets(historyAssets ?? e.textureAssets);
@@ -3025,19 +3008,15 @@
             }),
             e.readAsText(t));
         }),
-        (document.getElementById("fileIn").onchange = (e) => {
-          let t = e.target.files[0];
-          if (!t) return;
-          var o = new FileReader();
-          ((o.onload = (e) => {
-            try {
-              load(e.target.result);
-            } catch (e) {
-              alert(tr("error.loadScene", { message: e.message }));
-            }
-          }),
-            o.readAsText(t),
-            (e.target.value = ""));
+        (document.getElementById("fileIn").onchange = async ({ target }) => {
+          const file = target.files[0];
+          target.value = "";
+          if (!file) return;
+          try {
+            await load(await file.text());
+          } catch (error) {
+            showSceneLoadError(error);
+          }
         }),
         (window.toggleBottomBar = () => {
           var e = document.getElementById("bottom-bar"),
@@ -3407,8 +3386,14 @@
           groupProxy.rotation.order =
             document.getElementById("globalEulerOrder").value;
           const source = localStorage.getItem(sceneStorageKey);
-          if (source) await load(source);
-          else {
+          if (source) {
+            try {
+              await load(source);
+            } catch (error) {
+              showSceneLoadError(error);
+              updateSun();
+            }
+          } else {
             updateSun();
             commitState();
           }

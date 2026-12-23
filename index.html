@@ -1386,13 +1386,6 @@
         font-size: 14px;
         border-radius: 8px;
       }
-      body.mobile-ui #obj-movable {
-        width: 24px;
-        height: 24px;
-      }
-      body.mobile-ui .collision-control {
-        display: none;
-      }
 
       body.mobile-ui .mobile-only {
         display: flex;
@@ -2028,14 +2021,6 @@ SOFTWARE.
                   <option value="#000000" style="background-color: #000000; color: white;" data-i18n="color.black">黒</option>
               </select>
             </div>
-          </div>
-          <div class="ctrl-row collision-control">
-            <label for="obj-collision" data-i18n="properties.collision">Collision</label>
-            <input type="checkbox" id="obj-collision" />
-          </div>
-          <div class="ctrl-row">
-            <label for="obj-movable" data-i18n="properties.movable">Move</label>
-            <input type="checkbox" id="obj-movable" />
           </div>
           <div class="ctrl-row mobile-only" id="row-prop-visible">
             <label data-i18n="properties.visibility">見える</label>
@@ -5557,8 +5542,6 @@ const TRANSLATIONS = Object.freeze({
     "properties.name": "名前",
     "properties.color": "色",
     "properties.colorAll": "色（すべて）",
-    "properties.collision": "当たる",
-    "properties.movable": "動かす",
     "properties.transform": "変形（LHS）",
     "properties.scaleX": "サイズ X",
     "properties.scaleY": "サイズ Y",
@@ -5653,7 +5636,7 @@ const TRANSLATIONS = Object.freeze({
     "confirm.deleteOne": "「{name}」を削除しますか？",
     "confirm.deleteMany": "選択中の{count}個を削除しますか？",
     "confirm.deleteGroupContents": " グループ内のオブジェクトも削除されます。",
-    "error.selectCubeAndImage": "直方体を選択し、画像を読み込んでください。",
+    "error.selectCubeAndImage": "直方体、円柱、球のいずれかを選択し、画像を読み込んでください。",
     "error.selectTextureFace": "少なくとも1つの面を選択してください。",
     "error.readImage": "画像を読み込めませんでした。",
     "error.decodeImage": "画像を画像データとして認識できませんでした。",
@@ -5667,6 +5650,12 @@ const TRANSLATIONS = Object.freeze({
     "error.copyArduino": "Arduinoデータをコピーできませんでした：{message}",
     "error.importAsset": "アセットを読み込めませんでした：{message}",
     "error.loadScene": "シーンを読み込めませんでした：{message}",
+    "error.sceneJson": "JSON の書式が壊れています。",
+    "error.sceneStructure": "シーンの設定（globals）またはモノの一覧（objects）が見つからないか、形式が正しくありません。",
+    "error.sceneObject": "{index} 番目のモノの種類、ID、変形、またはテクスチャ設定が正しくありません。",
+    "error.sceneHierarchy": "{index} 番目のモノの親子関係に循環があります。",
+    "error.sceneTextures": "テクスチャ画像の一覧の形式が正しくありません。",
+    "error.sceneRead": "ファイルを読み取れませんでした。",
     "selection.count": "{count}個を選択中 — ギズモまたは変形値でまとめて編集できます。",
     "arduino.summary": "{count}オブジェクト / {bytes}バイト",
     "arduino.groupsIgnored": "{count}個のグループはエディター専用のため出力されません。",
@@ -5839,8 +5828,6 @@ const TRANSLATIONS = Object.freeze({
     "properties.name": "Name",
     "properties.color": "Color",
     "properties.colorAll": "Color (all)",
-    "properties.collision": "Collision",
-    "properties.movable": "Move",
     "properties.transform": "Transform (LHS)",
     "properties.scaleX": "Scl X",
     "properties.scaleY": "Scl Y",
@@ -5935,7 +5922,7 @@ const TRANSLATIONS = Object.freeze({
     "confirm.deleteOne": "Delete \"{name}\"?",
     "confirm.deleteMany": "Delete {count} selected objects?",
     "confirm.deleteGroupContents": " Groups will delete their contents.",
-    "error.selectCubeAndImage": "Select a cube and load an image first.",
+    "error.selectCubeAndImage": "Select a box, cylinder, or sphere and load an image first.",
     "error.selectTextureFace": "Check at least one face.",
     "error.readImage": "Could not read the image.",
     "error.decodeImage": "Could not decode the image.",
@@ -5949,6 +5936,12 @@ const TRANSLATIONS = Object.freeze({
     "error.copyArduino": "Failed to copy Arduino data: {message}",
     "error.importAsset": "Could not import this asset: {message}",
     "error.loadScene": "Could not load this scene file: {message}",
+    "error.sceneJson": "The file does not contain valid JSON.",
+    "error.sceneStructure": "The scene settings (globals) or object list (objects) are missing or invalid.",
+    "error.sceneObject": "Object {index} has an invalid type, ID, transform, or texture setting.",
+    "error.sceneHierarchy": "Object {index} is part of a circular parent relationship.",
+    "error.sceneTextures": "The texture image list is invalid.",
+    "error.sceneRead": "The file could not be read.",
     "selection.count": "{count} objects selected — use the gizmo or transform values to edit together.",
     "arduino.summary": "{count} objects / {bytes} bytes",
     "arduino.groupsIgnored": "{count} editor-only groups excluded.",
@@ -8220,15 +8213,6 @@ function createSelectionTools({
         updateSelectionHelpers,
         updateSelectionHelperTransforms,
       } = selectionTools;
-      const objectFlagInputs = [["obj-collision", "collisionEnabled"], ["obj-movable", "movableEnabled"]]
-        .map(([id, key]) => ({ input: document.getElementById(id), key }));
-      for (const { input, key } of objectFlagInputs) {
-        input.addEventListener("change", () => {
-          for (const target of getBatchTargets()) target.userData[key] = input.checked;
-          commitState();
-        });
-      }
-
       function selectObject(e, t = !1) {
         releaseGameMarker();
         (t && e
@@ -8243,14 +8227,6 @@ function createSelectionTools({
         var t = document.getElementById("editor-controls"),
           o = document.getElementById("no-selection");
         if (e) {
-          const targets = getBatchTargets();
-          for (const { input, key } of objectFlagInputs) {
-            const hasOn = targets.some((target) => target.userData[key] === true);
-            const hasOff = targets.some((target) => target.userData[key] !== true);
-            input.disabled = targets.length === 0;
-            input.checked = hasOn && !hasOff;
-            input.indeterminate = hasOn && hasOff;
-          }
           ((t.style.display = "block"),
             (o.style.display = "none"),
             (document.getElementById("obj-name").value = e.name));
@@ -8959,6 +8935,82 @@ function createSceneSerializer({ world, getGlobals, getCamera, getTextureAssets 
 
   return { serialize };
 }
+      class SceneFileError extends Error {
+  constructor(key, params) {
+    super(key);
+    this.key = key;
+    this.params = params;
+  }
+}
+
+const isSceneRecord = (value) => value !== null && typeof value === "object" && !Array.isArray(value);
+const isSceneVector = (value) => Array.isArray(value) && value.length >= 3 && value.slice(0, 3).every(Number.isFinite);
+const isSceneNumber = (value) =>
+  (typeof value === "number" || (typeof value === "string" && value.trim() !== "")) &&
+  Number.isFinite(Number(value));
+
+function isSceneBinding(binding, usesFaces) {
+  return isSceneRecord(binding) && typeof binding.assetId === "string" &&
+    (usesFaces
+      ? Array.isArray(binding.faces) && binding.faces.every((face) => typeof face === "string")
+      : typeof binding.face === "string") &&
+    ["sizeX", "sizeY", "rotation"].every((key) => binding[key] == null || isSceneNumber(binding[key]));
+}
+
+function parseSceneFile(json) {
+  let scene;
+  try {
+    scene = JSON.parse(json);
+  } catch {
+    throw new SceneFileError("error.sceneJson");
+  }
+
+  const globals = scene?.globals;
+  if (!isSceneRecord(scene) || !isSceneRecord(globals) || !Array.isArray(scene.objects) ||
+      !["XYZ", "YXZ", "ZXY", "ZYX", "YZX", "XZY"].includes(globals.euler) ||
+      !["colors", "textures"].includes(globals.renderMode) ||
+      !["sunDir", "sunHeight", "floorAlpha"].every((key) => isSceneNumber(globals[key])) ||
+      (globals.floorColor != null && typeof globals.floorColor !== "string") ||
+      (globals.gridSize != null && !isSceneNumber(globals.gridSize))) {
+    throw new SceneFileError("error.sceneStructure");
+  }
+  if (scene.textureAssets != null && (!isSceneRecord(scene.textureAssets) ||
+      Object.values(scene.textureAssets).some((asset) => !isSceneRecord(asset) ||
+        typeof asset.data !== "string" || (asset.name != null && typeof asset.name !== "string")))) {
+    throw new SceneFileError("error.sceneTextures");
+  }
+
+  const objectIndexes = new Map();
+  for (const [offset, object] of scene.objects.entries()) {
+    if (!isSceneRecord(object) || typeof object.uuid !== "string" || !object.uuid ||
+        object.uuid === "root" || objectIndexes.has(object.uuid) || typeof object.name !== "string" ||
+        !["cube", "cylinder", "sphere", "group"].includes(object.type) ||
+        ![object.pos, object.rot, object.scl].every(isSceneVector) ||
+        (object.color != null && typeof object.color !== "string") ||
+        (object.parent != null && typeof object.parent !== "string") ||
+        (object.texturePreviews != null && (!Array.isArray(object.texturePreviews) ||
+          !object.texturePreviews.every((binding) => isSceneBinding(binding, true)))) ||
+        (object.texturePreview != null && !isSceneBinding(object.texturePreview, false))) {
+      throw new SceneFileError("error.sceneObject", { index: offset + 1 });
+    }
+    objectIndexes.set(object.uuid, offset);
+  }
+
+  const checked = new Set();
+  for (const object of scene.objects) {
+    const path = new Set();
+    let id = object.uuid;
+    while (objectIndexes.has(id) && !checked.has(id)) {
+      if (path.has(id)) {
+        throw new SceneFileError("error.sceneHierarchy", { index: objectIndexes.get(id) + 1 });
+      }
+      path.add(id);
+      id = scene.objects[objectIndexes.get(id)].parent;
+    }
+    for (const visited of path) checked.add(visited);
+  }
+  return scene;
+}
       const { serialize } = createSceneSerializer({
         world: worldLHS,
         getCamera: () => gameCameraData,
@@ -8978,10 +9030,17 @@ function createSceneSerializer({ world, getGlobals, getCamera, getTextureAssets 
           gridSize: document.getElementById("gridSizeInput").value,
         }),
       });
-      async function load(e, historyAssets) {
+      function showSceneLoadError(error) {
+        const message = error instanceof SceneFileError
+          ? tr(error.key, error.params)
+          : tr("error.sceneRead");
+        alert(tr("error.loadScene", { message }));
+      }
+
+      async function load(json, historyAssets) {
+        const e = parseSceneFile(json);
         isLoading = !0;
-        var o = selectedObject ? selectedObject.uuid : null,
-          e = JSON.parse(e);
+        const o = selectedObject?.uuid;
         setGameCamera(e.camera);
         textureAssets.clear();
         registerTextureAssets(historyAssets ?? e.textureAssets);
@@ -9593,19 +9652,15 @@ function createKeyboardShortcuts({
             }),
             e.readAsText(t));
         }),
-        (document.getElementById("fileIn").onchange = (e) => {
-          let t = e.target.files[0];
-          if (!t) return;
-          var o = new FileReader();
-          ((o.onload = (e) => {
-            try {
-              load(e.target.result);
-            } catch (e) {
-              alert(tr("error.loadScene", { message: e.message }));
-            }
-          }),
-            o.readAsText(t),
-            (e.target.value = ""));
+        (document.getElementById("fileIn").onchange = async ({ target }) => {
+          const file = target.files[0];
+          target.value = "";
+          if (!file) return;
+          try {
+            await load(await file.text());
+          } catch (error) {
+            showSceneLoadError(error);
+          }
         }),
         (window.toggleBottomBar = () => {
           var e = document.getElementById("bottom-bar"),
@@ -9975,8 +10030,14 @@ function createKeyboardShortcuts({
           groupProxy.rotation.order =
             document.getElementById("globalEulerOrder").value;
           const source = localStorage.getItem(sceneStorageKey);
-          if (source) await load(source);
-          else {
+          if (source) {
+            try {
+              await load(source);
+            } catch (error) {
+              showSceneLoadError(error);
+              updateSun();
+            }
+          } else {
             updateSun();
             commitState();
           }

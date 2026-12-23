@@ -4,6 +4,8 @@
 
 This is an unofficial modification by Labotacty of **GBG 3D Scene Creation** by Borri-es. Plus 1.0.0 opens offline and exports texture PNGs with a placement table in a ZIP archive.
 
+This is an unofficial tool with no affiliation with Nintendo.
+
 ## Use the editor
 
 1. Download and extract the GitHub ZIP. Open `index.html` in a WebGL-capable browser.
@@ -14,11 +16,13 @@ This is an unofficial modification by Labotacty of **GBG 3D Scene Creation** by 
 
 ## Transfer to Switch with AG3D
 
-1. In **View Report**, copy or save the **29-byte Arduino Format**.
-2. Obtain AG3D (Arduino) separately and follow the instructions from Borri-es in the original Discord thread to transfer the exported data to Switch.
+1. Open **View Report** and select **Copy 29-byte Arduino Format** at the bottom.
+2. Paste the data into `Scenery Data Space` in the AG3D script, then upload the script to the Arduino.
+3. Connect the Arduino to the Switch and open the programming screen in Game Builder Garage. Short the start pin specified in the AG3D instructions to GND to begin the transfer.
 
-<!-- AG3D_DISCORD_LINK: Add the original instructions link here. -->
-The AG3D instructions link is pending.
+[AG3D instructions thread](https://discord.com/channels/851450528944357437/1173229856599834804/1465693451063398668) · [Original GBG 3D Scene Creation announcement](https://discord.com/channels/851450528944357437/1464643498153349404/1466123050759229726)
+
+You must join the Discord server to open these links.
 
 Each 29-byte record carries shape, color, size, position, and rotation. The records omit images, placement settings, body visibility, and groups. A hidden body still has a shape and color in the stream and may appear as a colored object after import. Adjust its body visibility in the game as needed.
 

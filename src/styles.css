@@ -1354,13 +1354,6 @@
         font-size: 14px;
         border-radius: 8px;
       }
-      body.mobile-ui #obj-movable {
-        width: 24px;
-        height: 24px;
-      }
-      body.mobile-ui .collision-control {
-        display: none;
-      }
 
       body.mobile-ui .mobile-only {
         display: flex;
