@@ -1,0 +1,17 @@
+{
+  "name": "gbg-3d-scene-creation-plus",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "license": "MIT",
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "serve": "node scripts/serve.mjs",
+    "test": "node --test tests/*.mjs"
+  },
+  "devDependencies": {
+    "esbuild": "0.25.12",
+    "fflate": "0.8.4",
+    "three": "0.136.0"
+  }
+}
