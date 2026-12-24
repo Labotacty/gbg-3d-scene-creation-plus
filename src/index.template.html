@@ -1,0 +1,3426 @@
+<!-- 
+    =======================================================================
+    PROJECT: GBG 3D SCENE CREATION
+    VERSION: 3.0
+    AUTHOR:  Borri-es
+    =======================================================================
+
+    DESCRIPTION:
+    A lightweight, standalone web-based 3D scene editor built with Three.js.
+    Designed for quick modeling using a Left-Handed Coordinate System (LHS).
+
+    KEY FEATURES:
+    - Entity Creation: Cubes, Cylinders, Spheres, and Grouping system.
+    - Transformation: Translation, Rotation, and Scaling with Gizmos, UI sliders & Manual values.
+    - Environment: Dynamic adaptive Grid, Axis helper, and Real-time Sun/Shadows.
+    - Productivity: Undo/Redo system, Groups, Scene Clearing, Import Assets, Property Report...
+    - Persistence: Save/Load scenes via JSON and Auto-save to LocalStorage.
+
+    LICENSE: MIT License
+    Permission is hereby granted, free of charge, to any person obtaining a copy
+    of this software and associated documentation files, to deal in the Software
+    without restriction, including without limitation the rights to use, copy, 
+    modify, merge, publish, distribute, sublicense, and/or sell copies of the 
+    Software.
+    =======================================================================
+--><!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+    <title data-i18n="app.documentTitle">GBG 3D Scene Creation Plus 1.0.0</title>
+    <style>
+      /* __APP_STYLES__ */
+    </style>
+  </head>
+  <body>
+    <!-- MOBILE TOOLBAR (phones only; hidden on desktop) -->
+    <div id="mobile-toolbar" role="toolbar" data-i18n-aria-label="mobile.toolbar" aria-label="スマホ用ツールバー">
+      <button type="button" class="mobile-btn" onclick="document.getElementById('fileIn').click()" data-i18n-title="file.openScene" title="シーンを開く">
+        <span class="mobile-icon" aria-hidden="true">📂</span><span data-i18n="mobile.open">開く</span>
+      </button>
+      <span class="mobile-spacer"></span>
+      <button type="button" class="mobile-btn mobile-icon-only" onclick="undo()" data-i18n-title="mobile.undo" data-i18n-aria-label="mobile.undo" title="元に戻す" aria-label="元に戻す">↶</button>
+      <button type="button" class="mobile-btn mobile-icon-only" onclick="redo()" data-i18n-title="mobile.redo" data-i18n-aria-label="mobile.redo" title="やり直す" aria-label="やり直す">↷</button>
+      <button type="button" class="mobile-btn mobile-save-btn" onclick="saveToFile()" data-i18n-title="file.saveScene" title="シーンを保存">
+        <span class="mobile-icon" aria-hidden="true">💾</span><span data-i18n="mobile.save">保存</span>
+      </button>
+    </div>
+    <!-- SIDEBAR LEFT -->
+    <div id="sidebar-left" class="sidebar">
+      <!-- Título Principal (Este se queda fuera de los bloques) -->
+      <div
+        class="header"
+        style="background: #151515; border-bottom: 1px solid var(--accent)"
+      >
+        <span data-i18n="app.header">シーン作成</span>
+        <div class="header-actions">
+          <select
+            id="language-select"
+            class="language-select"
+            data-i18n-title="language.label"
+            data-i18n-aria-label="language.label"
+            title="表示言語"
+            aria-label="表示言語"
+          >
+            <option value="ja">日本語</option>
+            <option value="en">English</option>
+          </select>
+          <button
+            class="icon-btn"
+            onclick="undo()"
+            data-i18n-title="common.undo"
+            data-i18n-aria-label="common.undo"
+            title="元に戻す（Ctrl+Z）"
+            aria-label="元に戻す（Ctrl+Z）"
+          >
+            ↶
+          </button>
+          <button
+            class="icon-btn"
+            onclick="redo()"
+            data-i18n-title="common.redo"
+            data-i18n-aria-label="common.redo"
+            title="やり直す（Ctrl+Y）"
+            aria-label="やり直す（Ctrl+Y）"
+          >
+            ↷
+          </button>
+        </div>
+      </div>
+      <div class="content">
+        <!-- BLOQUE 1: ARCHIVO (Sin título, acceso rápido) -->
+        <div class="sidebar-block no-header">
+          <div
+            class="btn-group"
+            style="grid-template-columns: 1fr 1fr; margin-bottom: 0"
+          >
+            <button
+              onclick="document.getElementById(&#34;fileIn&#34;).click()"
+              data-i18n="file.openScene"
+            >
+              シーンを開く
+            </button>
+            <button onclick="saveToFile()" data-i18n="file.saveScene">
+              シーンを保存
+            </button>
+          </div>
+        </div>
+        <p class="mobile-pc-note" data-i18n="mobile.pcNote">追加・整列・テクスチャなどの細かい編集は PC でどうぞ。スマホではモノを選んで位置・回転・大きさ・色・見える/見えないを直せます。</p>
+        <!-- BLOQUE 2: CREACIÓN -->
+        <div class="sidebar-block mobile-hide">
+          <div class="header" data-i18n="add.header">オブジェクト追加</div>
+          <div class="block-content">
+            <div class="ctrl-row" style="margin-bottom: 10px">
+              <label style="width: 100px" data-i18n="add.defaultColor">既定の色</label>
+              <input
+                type="color"
+                id="creationColor"
+                value="#ff0000"
+                style="width: 100%; height: 20px; cursor: pointer"
+              />
+            </div>
+            <div class="btn-group">
+              <button onclick="addObject(&#34;cube&#34;)" data-i18n="add.cube">直方体</button>
+              <button onclick="addObject(&#34;cylinder&#34;)" data-i18n="add.cylinder">円柱</button>
+              <button onclick="addObject(&#34;sphere&#34;)" data-i18n="add.sphere">球</button>
+            </div>
+            <button
+              onclick="document.getElementById(&#34;assetIn&#34;).click()"
+              style="width: 100%; color: #b8f; border-color: #548"
+            >
+              <span data-i18n="add.importAsset">アセット読込</span>
+            </button>
+            <input
+              type="file"
+              id="assetIn"
+              style="display: none"
+              accept=".json"
+            />
+          </div>
+        </div>
+        <!-- BLOQUE 3: LISTA Y JERARQUÍA -->
+        <div class="sidebar-block">
+          <div class="header" data-i18n="hierarchy.header">階層リスト</div>
+          <div class="block-content">
+            <button
+              class="mobile-hide"
+              onclick="addGroup()"
+              style="
+                width: 100%;
+                margin-bottom: 10px;
+                color: var(--group-color);
+                border-color: var(--group-color);
+              "
+            >
+              <span data-i18n="hierarchy.newGroup">＋ 新規グループ</span></button
+            ><!-- El árbol necesita altura máxima dentro del bloque para no romperlo -->
+            <div class="btn-group mobile-hide" style="grid-template-columns: 1fr 1fr; margin-top: 0">
+              <button type="button" onclick="groupSelected()" data-i18n="hierarchy.groupSelected">選択をグループ化</button>
+              <button type="button" onclick="ungroupSelected()" data-i18n="hierarchy.ungroupSelected">グループ解除</button>
+            </div>
+            <details class="arrange-panel mobile-hide">
+              <summary data-i18n="arrange.header">整列・配列</summary>
+              <div class="arrange-panel-content">
+                <div class="bottom-title" data-i18n="arrange.alignLast">最後に選択した物へ整列</div>
+                <div class="btn-group" style="grid-template-columns: repeat(3, 1fr)">
+                  <button type="button" onclick="arrangeSelected('align', 'x')" data-i18n="arrange.alignX">Xを揃える</button>
+                  <button type="button" onclick="arrangeSelected('align', 'y')" data-i18n="arrange.alignY">Yを揃える</button>
+                  <button type="button" onclick="arrangeSelected('align', 'z')" data-i18n="arrange.alignZ">Zを揃える</button>
+                </div>
+                <div class="btn-group" style="grid-template-columns: repeat(3, 1fr); margin-top: 0">
+                  <button type="button" onclick="arrangeSelected('distribute', 'x')" data-i18n="arrange.spaceX">X等間隔</button>
+                  <button type="button" onclick="arrangeSelected('distribute', 'y')" data-i18n="arrange.spaceY">Y等間隔</button>
+                  <button type="button" onclick="arrangeSelected('distribute', 'z')" data-i18n="arrange.spaceZ">Z等間隔</button>
+                  <button type="button" onclick="arrangeSelected('mirror', 'x')" data-i18n="arrange.mirrorX" data-i18n-title="arrange.mirrorTitle" title="最後に選択したオブジェクトを基準に位置を反転">X反転</button>
+                  <button type="button" onclick="arrangeSelected('mirror', 'y')" data-i18n="arrange.mirrorY" data-i18n-title="arrange.mirrorTitle" title="最後に選択したオブジェクトを基準に位置を反転">Y反転</button>
+                  <button type="button" onclick="arrangeSelected('mirror', 'z')" data-i18n="arrange.mirrorZ" data-i18n-title="arrange.mirrorTitle" title="最後に選択したオブジェクトを基準に位置を反転">Z反転</button>
+                </div>
+                <div class="bottom-title" data-i18n="arrange.faceSnapLast">最後に選択した物の面へ接触</div>
+                <div class="btn-group" style="grid-template-columns: repeat(3, 1fr); margin-top: 0">
+                  <button type="button" onclick="snapSelectedToAnchor('x')" data-i18n="arrange.snapX" data-i18n-title="arrange.snapTitleX" title="他の選択オブジェクトを基準オブジェクトのX面へ接触">X面に接触</button>
+                  <button type="button" onclick="snapSelectedToAnchor('y')" data-i18n="arrange.snapY" data-i18n-title="arrange.snapTitleY" title="他の選択オブジェクトを基準オブジェクトのY面へ接触">Y面に接触</button>
+                  <button type="button" onclick="snapSelectedToAnchor('z')" data-i18n="arrange.snapZ" data-i18n-title="arrange.snapTitleZ" title="他の選択オブジェクトを基準オブジェクトのZ面へ接触">Z面に接触</button>
+                </div>
+                <div class="bottom-title" data-i18n="arrange.array">直線配列</div>
+                <div class="ctrl-row" style="margin-bottom: 6px">
+                  <label style="width: auto" data-i18n="arrange.total">総数</label>
+                  <input type="number" id="array-count" min="2" max="50" step="1" value="4" data-i18n-title="arrange.totalTitle" title="元のオブジェクトを含む総数" />
+                  <label style="width: auto" data-i18n="arrange.step">間隔</label>
+                  <input type="number" id="array-step" min="0" max="100" step="0.1" value="2" data-i18n-title="arrange.stepTitle" title="複製間の直線距離" />
+                </div>
+                <div class="btn-group" style="grid-template-columns: repeat(3, 1fr); margin-top: 0">
+                  <button type="button" onclick="createLinearArray('x')" data-i18n="arrange.arrayX">X配列</button>
+                  <button type="button" onclick="createLinearArray('y')" data-i18n="arrange.arrayY">Y配列</button>
+                  <button type="button" onclick="createLinearArray('z')" data-i18n="arrange.arrayZ">Z配列</button>
+                </div>
+                <div class="ctrl-row" style="margin: 8px 0 6px">
+                  <label data-i18n="arrange.circleOrient">円形の向き</label>
+                  <select id="circle-orientation">
+                    <option value="keep" data-i18n="arrange.keepOriginal">元の向きを維持</option>
+                    <option value="inward" data-i18n="arrange.faceCenter">中心を向く</option>
+                    <option value="outward" data-i18n="arrange.faceOut">外側を向く</option>
+                    <option value="tangent" data-i18n="arrange.followTangent">接線方向</option>
+                  </select>
+                </div>
+                <div class="btn-group" style="grid-template-columns: repeat(3, 1fr); margin-top: 0">
+                  <button type="button" onclick="createCircularArray('x')" data-i18n="arrange.circleX" data-i18n-title="arrange.circleTitle" title="元オブジェクトを選択し、最後に中心オブジェクトを選択">X軸円形</button>
+                  <button type="button" onclick="createCircularArray('y')" data-i18n="arrange.circleY" data-i18n-title="arrange.circleTitle" title="元オブジェクトを選択し、最後に中心オブジェクトを選択">Y軸円形</button>
+                  <button type="button" onclick="createCircularArray('z')" data-i18n="arrange.circleZ" data-i18n-title="arrange.circleTitle" title="元オブジェクトを選択し、最後に中心オブジェクトを選択">Z軸円形</button>
+                </div>
+                <div class="arrange-hint" data-i18n="arrange.circleHint">円形配列：元オブジェクトを選び、最後に中心を選択します。元オブジェクトが最初の配置点になります。</div>
+              </div>
+            </details>
+            <div id="scene-tree"></div>
+            <div
+              class="btn-group mobile-hide"
+              style="
+                grid-template-columns: 1fr 1fr;
+                margin-top: 10px;
+                margin-bottom: 0;
+              "
+            >
+              <button onclick="duplicateSelected()" style="color: #0f8">
+                <span data-i18n="selection.duplicate">複製</span>
+              </button>
+              <button onclick="deleteSelected()" style="color: #f44">
+                <span data-i18n="selection.delete">削除</span>
+              </button>
+            </div>
+          </div>
+        </div>
+        <!-- BLOQUE 4: OTROS -->
+        <div class="sidebar-block mobile-hide">
+          <div class="header" data-i18n="tools.header">ツール</div>
+          <div class="block-content">
+            <div style="display: flex; gap: 5px">
+              <button
+                onclick="showAllProperties()"
+                style="flex: 1; color: var(--accent)"
+              >
+                <span data-i18n="tools.viewReport">一覧レポート</span>
+              </button>
+              <button class="danger-btn" onclick="clearScene()" style="flex: 1">
+                <span data-i18n="tools.clearScene">シーン全消去</span>
+              </button>
+            </div>
+          </div>
+        </div>
+        <!-- Inputs ocultos globales -->
+        <input type="file" id="fileIn" style="display: none" accept=".json" />
+      </div>
+    </div>
+    <!-- CENTER -->
+    <div id="center-stack">
+      <div id="canvas-container">
+        <div id="gizmo-hint">
+          <div class="hint-line">
+            <span class="hint-item" id="hint-m"><b>M / 1</b> <span data-i18n="shortcut.move">移動</span></span>
+            <span class="hint-item" id="hint-r"><b>R / 2</b> <span data-i18n="shortcut.rotate">回転</span></span>
+            <span class="hint-item" id="hint-s"><b>S / 3</b> <span data-i18n="shortcut.scale">拡大縮小</span></span>
+          </div>
+          <div
+            class="hint-line"
+            style="border-top: 1px solid #333; padding-top: 5px"
+          >
+            <span class="hint-item"><b data-i18n="shortcut.rightClick">右クリック</b> <span data-i18n="shortcut.orbit">視点回転</span></span>
+            <span class="hint-item"><b data-i18n="shortcut.wheel">ホイール</b> <span data-i18n="shortcut.zoom">ズーム</span></span>
+            <span class="hint-item"><b data-i18n="shortcut.middleDrag">中ボタンドラッグ</b> <span data-i18n="shortcut.pan">平行移動</span></span>
+          </div>
+          <div
+            class="hint-line"
+            style="border-top: 1px solid #333; padding-top: 5px"
+          >
+            <span class="hint-item"><b>F</b> <span data-i18n="shortcut.focus">注視</span></span>
+            <span class="hint-item"><b>CTRL + D</b> <span data-i18n="shortcut.duplicate">複製</span></span>
+            <span class="hint-item"><b>DEL</b> <span data-i18n="shortcut.delete">削除</span></span>
+            <span class="hint-item"><b>SHIFT + CLICK</b> <span data-i18n="shortcut.multiSelect">複数選択</span></span>
+          </div>
+        </div>
+        <div id="view-controls">
+          <div class="view-controls-title" data-i18n="view.header">視点</div>
+          <div class="view-controls-grid">
+            <button type="button" onclick="setCameraView('top')" data-i18n="view.top">上</button>
+            <button type="button" onclick="setCameraView('front')" data-i18n="view.front">前</button>
+            <button type="button" onclick="setCameraView('back')" data-i18n="view.back">後</button>
+            <button type="button" onclick="setCameraView('left')" data-i18n="view.left">左</button>
+            <button type="button" onclick="setCameraView('right')" data-i18n="view.right">右</button>
+          </div>
+          <button type="button" id="projection-toggle" onclick="toggleCameraProjection()" data-i18n="view.perspective">透視投影</button>
+          <label class="view-background-row">
+            <span data-i18n="environment.background">背景</span>
+            <select id="backgroundTone">
+              <option value="gray" selected data-i18n="environment.backgroundGray">グレー</option>
+              <option value="light" data-i18n="environment.backgroundLight">明るい</option>
+              <option value="black" data-i18n="environment.backgroundBlack">黒</option>
+            </select>
+          </label>
+        </div>
+        <div id="mobile-view-actions">
+          <button type="button" class="mobile-btn" id="mobile-view-toggle" aria-controls="view-controls" aria-expanded="false" onclick="toggleMobileOverlay('view')">
+            <span class="mobile-icon" aria-hidden="true">🎥</span><span data-i18n="view.header">視点</span>
+          </button>
+          <button type="button" class="mobile-btn" id="mobile-game-toggle" aria-pressed="false" onclick="toggleMobileOverlay('game')">
+            <span class="mobile-icon" aria-hidden="true">🎮</span><span data-i18n="gameCamera.preview">ゲーム画面</span>
+          </button>
+          <button type="button" class="mobile-btn" id="mobile-background-toggle" onclick="cycleBackgroundTone()" data-i18n-title="environment.background" title="背景">
+            <span class="mobile-icon" aria-hidden="true">◐</span><span data-i18n="environment.background">背景</span>
+          </button>
+        </div>
+        <div id="selection-marquee"></div>
+        <div id="cam-info">
+          <span data-i18n="view.cameraPosition">カメラ位置 LHS:</span> <span id="cX">0</span>, <span id="cY">0</span>,
+          <span id="cZ">0</span>
+        </div>
+        <section id="game-preview" aria-labelledby="game-preview-label">
+          <div id="game-preview-label" data-i18n="gameCamera.preview">ゲーム画面</div>
+          <div id="game-preview-image"></div>
+        </section>
+        <div id="app-credits"><span data-i18n="app.madeBy">制作</span> <span>BORRI-ES</span> · <span data-i18n="app.plus">Plus 1.0.0（非公式の改造版）</span></div>
+      </div>
+      <nav id="mobile-tabs" role="tablist" data-i18n-aria-label="mobile.panels" aria-label="パネル">
+        <button type="button" role="tab" class="mobile-tab" data-mobile-tab="list" aria-selected="true" onclick="setMobileTab('list')" data-i18n="mobile.tabList">モノ一覧</button>
+        <button type="button" role="tab" class="mobile-tab" data-mobile-tab="props" aria-selected="false" onclick="setMobileTab('props')" data-i18n="mobile.tabProps">調整</button>
+        <button type="button" class="mobile-tab mobile-sheet-toggle" aria-expanded="true" onclick="toggleMobileSheet()" data-i18n-title="mobile.toggleSheet" data-i18n-aria-label="mobile.toggleSheet" title="パネルを開く/閉じる" aria-label="パネルを開く/閉じる">▾</button>
+      </nav>
+      <button id="collapse-btn" onclick="toggleBottomBar()">▼</button>
+      <div id="bottom-bar">
+        <div class="bottom-section" style="flex: 0 0 220px">
+          <div class="bottom-title" data-i18n="environment.header">太陽光</div>
+          <div class="ctrl-row">
+            <label data-i18n="environment.direction">方向</label>
+            <input
+              type="range"
+              id="sunDir_s"
+              min="-180"
+              max="180"
+              value="-130"
+            />
+            <input type="number" id="sunDir_n" value="45" />
+          </div>
+          <div class="ctrl-row">
+            <label data-i18n="environment.height">高さ</label>
+            <input
+              type="range"
+              id="sunHeight_s"
+              min="-90"
+              max="90"
+              value="52"
+            />
+            <input type="number" id="sunHeight_n" value="45" />
+          </div>
+        </div>
+        <div class="bottom-section" style="border: none; flex: 1">
+          <div class="bottom-title" data-i18n="environment.viewEuler">表示・回転順</div>
+          <div class="ctrl-row">
+            <label data-i18n="environment.euler">回転順</label>
+            <select id="globalEulerOrder">
+              <option value="ZYX" selected data-i18n="environment.eulerDefault">ZYX（GBG既定）</option>
+              <option value="XYZ">XYZ</option>
+              <option value="YXZ">YXZ</option>
+              <option value="ZXY">ZXY</option>
+            </select>
+          </div>
+          <div class="ctrl-row">
+            <label data-i18n="environment.mode">表示方式</label>
+            <select id="globalRenderMode">
+              <option value="colors" selected data-i18n="environment.solidColors">単色表示</option>
+              <option value="textures" data-i18n="environment.textureMap">LHS面表示</option>
+            </select>
+          </div>
+        </div>
+        <div class="bottom-section" style="border: none; flex: 0 0 290px">
+          <div class="bottom-title" data-i18n="environment.visuals">表示補助</div>
+          <div class="ctrl-row">
+            <label style="width: 30px" data-i18n="environment.uiHint">操作</label>
+            <input type="checkbox" id="showGizmoHint" checked />
+            <label style="margin-left: 4px; width: 42px" data-i18n="environment.grid">グリッド</label>
+            <input type="checkbox" id="showGridHelper" checked />
+            <input
+              type="number"
+              id="gridSizeInput"
+              value="0.80"
+              step="0.10"
+              style="width: 45px; margin-left: 5px"
+              data-i18n-title="environment.gridSizeTitle"
+              data-i18n-title="grid.cellSize" title="グリッド1マスの大きさ"
+            />
+            <label style="margin-left: 4px; width: 18px" data-i18n="environment.axis">軸</label>
+            <input type="checkbox" id="showAxisHelper" />
+            <label style="width: 18px" data-i18n="environment.shadow">影</label>
+            <input type="checkbox" id="showShadows" checked />
+          </div>
+          <div class="ctrl-row">
+            <label style="margin-left: 10px; width: 22px" data-i18n="environment.floor">床</label>
+            <input type="checkbox" id="floorVisible" />
+            <input
+              type="color"
+              id="floorColor"
+              value="#ffffff"
+              style="width: 30px; height: 18px; margin: 0 5px; cursor: pointer"
+            />
+            <label style="margin-left: 5px; width: 50px" data-i18n="environment.alpha">不透明度</label>
+            <input type="range" id="floorAlpha" min="0" max="100" value="100" />
+          </div>
+        </div>
+      </div>
+    </div>
+    <!-- SIDEBAR RIGHT -->
+    <div id="sidebar-right" class="sidebar">
+      <div class="header" data-i18n="properties.header">プロパティ</div>
+      <div class="content">
+        <section id="game-camera-panel" aria-labelledby="game-camera-heading">
+          <h2 id="game-camera-heading" data-i18n="gameCamera.header">ゲームカメラ（LHS）</h2>
+          <div class="game-camera-grid">
+            <span></span><span id="game-camera-x">X</span><span id="game-camera-y">Y</span><span id="game-camera-z">Z</span>
+            <button type="button" id="game-camera-pos" aria-pressed="false" data-i18n="gameCamera.position">カメラ位置</button>
+            <input type="number" data-camera-point="pos" min="-100" max="100" step="any" aria-labelledby="game-camera-pos game-camera-x" />
+            <input type="number" data-camera-point="pos" min="-100" max="100" step="any" aria-labelledby="game-camera-pos game-camera-y" />
+            <input type="number" data-camera-point="pos" min="-100" max="100" step="any" aria-labelledby="game-camera-pos game-camera-z" />
+            <button type="button" id="game-camera-target" aria-pressed="false" data-i18n="gameCamera.target">注視点</button>
+            <input type="number" data-camera-point="target" min="-100" max="100" step="any" aria-labelledby="game-camera-target game-camera-x" />
+            <input type="number" data-camera-point="target" min="-100" max="100" step="any" aria-labelledby="game-camera-target game-camera-y" />
+            <input type="number" data-camera-point="target" min="-100" max="100" step="any" aria-labelledby="game-camera-target game-camera-z" />
+          </div>
+          <div class="game-camera-fov-row">
+            <label for="game-camera-fov" data-i18n="gameCamera.horizontalFov">横の画角（°）</label>
+            <input type="number" id="game-camera-fov" min="1" max="179" step="any" />
+          </div>
+        </section>
+        <div
+          id="no-selection"
+          style="color: #555; text-align: center; margin-top: 40px"
+        >
+          <span data-i18n="properties.selectElement">オブジェクトを選択してください</span>
+        </div>
+        <div id="editor-controls" style="display: none">
+          <div
+            style="
+              margin-bottom: 15px;
+              padding-bottom: 10px;
+              border-bottom: 1px solid #333;
+            "
+          >
+            <div class="ctrl-row">
+              <label data-i18n="properties.name">名前</label><input type="text" id="obj-name" />
+            </div>
+            <div class="ctrl-row" id="row-prop-color" style="margin-top: 5px">
+              <label data-i18n="properties.color">色</label>
+              <select id="obj-color-picker" style="height: 25px; cursor: pointer;">
+                  <option value="#0000FF" style="background-color: #0000FF; color: white;" data-i18n="color.blue">青</option>
+                  <option value="#FF0000" style="background-color: #FF0000; color: white;" data-i18n="color.red">赤</option>
+                  <option value="#008000" style="background-color: #008000; color: white;" data-i18n="color.green">緑</option>
+                  <option value="#FFFF00" style="background-color: #FFFF00; color: black;" data-i18n="color.yellow">黄</option>
+                  <option value="#00FFFF" style="background-color: #00FFFF; color: black;" data-i18n="color.lightBlue">水色</option>
+                  <option value="#FF69B4" style="background-color: #FF69B4; color: black;" data-i18n="color.pink">ピンク</option>
+                  <option value="#00FF00" style="background-color: #00FF00; color: black;" data-i18n="color.lime">きみどり</option>
+                  <option value="#FF8800" style="background-color: #FF8800; color: black;" data-i18n="color.orange">オレンジ</option>
+                  <option value="#8800FF" style="background-color: #8800FF; color: white;" data-i18n="color.purple">紫</option>
+                  <option value="#8B4513" style="background-color: #8B4513; color: white;" data-i18n="color.brown">茶</option>
+                  <option value="#DDDDDD" style="background-color: #DDDDDD; color: black;" selected data-i18n="color.white">白</option>
+                  <option value="#000000" style="background-color: #000000; color: white;" data-i18n="color.black">黒</option>
+              </select>
+            </div>
+          </div>
+          <div class="ctrl-row mobile-only" id="row-prop-visible">
+            <label data-i18n="properties.visibility">見える</label>
+            <button type="button" id="obj-visible-toggle" aria-pressed="true" onclick="toggleSelectedVisibility()" data-i18n="common.on">ON</button>
+          </div>
+          <div class="bottom-title" style="margin-bottom: 8px; color: #666">
+            <span data-i18n="properties.transform">変形（LHS）</span>
+          </div>
+          <!-- 1. SCALE -->
+          <div class="ctrl-row">
+            <label data-i18n="properties.scaleX">サイズ X</label
+            ><input
+              type="range"
+              id="sx_s"
+              min="0.1"
+              max="10"
+              step="0.1"
+            /><input type="number" id="sx_n" min="0.1" max="10" step="any" />
+          </div>
+          <div class="ctrl-row">
+            <label data-i18n="properties.scaleY">サイズ Y</label
+            ><input
+              type="range"
+              id="sy_s"
+              min="0.1"
+              max="10"
+              step="0.1"
+            /><input type="number" id="sy_n" min="0.1" max="10" step="any" />
+          </div>
+          <div class="ctrl-row">
+            <label data-i18n="properties.scaleZ">サイズ Z</label
+            ><input
+              type="range"
+              id="sz_s"
+              min="0.1"
+              max="10"
+              step="0.1"
+            /><input type="number" id="sz_n" min="0.1" max="10" step="any" />
+          </div>
+          <p id="size-warning" class="size-warning-message" role="status" hidden></p>
+          <div
+            id="scale-info"
+            style="
+              font-size: 9px;
+              color: #666;
+              margin-bottom: 10px;
+              text-align: center;
+            "
+          >
+            <span data-i18n="properties.groupScale">※グループの拡大縮小は常に均等です</span>
+          </div>
+          <hr style="border: 0; border-top: 1px solid #333; margin: 10px 0" />
+          <!-- 2. POSITION -->
+          <div class="ctrl-row">
+            <label data-i18n="properties.positionX">位置 X</label
+            ><input
+              type="range"
+              id="px_s"
+              min="-100"
+              max="100"
+              step="0.1"
+            /><input type="number" id="px_n" min="-100" max="100" step="0.1" />
+          </div>
+          <div class="ctrl-row">
+            <label data-i18n="properties.positionY">位置 Y</label
+            ><input
+              type="range"
+              id="py_s"
+              min="-100"
+              max="100"
+              step="0.1"
+            /><input type="number" id="py_n" min="-100" max="100" step="0.1" />
+          </div>
+          <div class="ctrl-row">
+            <label data-i18n="properties.positionZ">位置 Z</label
+            ><input
+              type="range"
+              id="pz_s"
+              min="-100"
+              max="100"
+              step="0.1"
+            /><input type="number" id="pz_n" min="-100" max="100" step="0.1" />
+          </div>
+          <hr style="border: 0; border-top: 1px solid #333; margin: 10px 0" />
+          <!-- 3. ROTATION -->
+          <div class="ctrl-row">
+            <label data-i18n="properties.rotationX">回転 X°</label
+            ><input
+              type="range"
+              id="rx_s"
+              min="-180"
+              max="180"
+              step="0.1"
+            /><input type="number" id="rx_n" step="0.1" />
+          </div>
+          <div class="ctrl-row">
+            <label data-i18n="properties.rotationY">回転 Y°</label
+            ><input
+              type="range"
+              id="ry_s"
+              min="-180"
+              max="180"
+              step="0.1"
+            /><input type="number" id="ry_n" step="0.1" />
+          </div>
+          <div class="ctrl-row">
+            <label data-i18n="properties.rotationZ">回転 Z°</label
+            ><input
+              type="range"
+              id="rz_s"
+              min="-180"
+              max="180"
+              step="0.1"
+            /><input type="number" id="rz_n" step="0.1" />
+          </div>
+          <div class="btn-group" style="grid-template-columns: repeat(2, 1fr); margin-top: 12px">
+            <button type="button" onclick="resetSelectedTransform('position')" data-i18n="properties.resetPosition">位置をリセット</button>
+            <button type="button" onclick="resetSelectedTransform('rotation')" data-i18n="properties.resetRotation">回転をリセット</button>
+            <button type="button" onclick="resetSelectedTransform('scale')" data-i18n="properties.resetScale">サイズをリセット</button>
+            <button type="button" onclick="focusSelected()" data-i18n="properties.focus">注視（F）</button>
+          </div>
+          <details id="texture-preview-panel" class="property-panel" style="display: none">
+            <summary data-i18n="texture.header">GBGテクスチャ表示</summary>
+            <label id="texture-body-control" hidden>
+              <span data-i18n="texture.body">モノ本体</span>
+              <select id="texture-body-visible">
+                <option value="false" data-i18n="texture.bodyHidden">見えない</option>
+                <option value="true" data-i18n="texture.bodyVisible">見える</option>
+              </select>
+            </label>
+            <div class="property-panel-content">
+              <label class="texture-transparent-toggle"><input id="texture-device-mode" type="checkbox" checked /> <span data-i18n="device.mode">実機用（64×64・117色と透明）</span></label>
+              <div class="texture-upload-row">
+                <img id="texture-thumbnail" data-i18n-alt="texture.thumbnailAlt" alt="テクスチャのプレビュー" />
+                <div style="flex: 1">
+                  <button type="button" onclick="document.getElementById('texture-file').click()" style="width: 100%" data-i18n="texture.loadImage">画像を読み込む</button>
+                  <div id="texture-asset-label" data-i18n="texture.noImage">画像未読込</div>
+                </div>
+                <input type="file" id="texture-file" accept="image/png,image/*" style="display: none" />
+              </div>
+              <button type="button" id="texture-convert" hidden data-i18n="device.convert">この画像を実機用に変換</button>
+              <div id="texture-device-comparison" hidden>
+                <figure><img id="texture-source" alt="" /><figcaption data-i18n="device.source">変換前</figcaption></figure>
+                <figure><img id="texture-converted" alt="" /><figcaption data-i18n="device.converted">実機用</figcaption></figure>
+                <figure id="texture-loss-figure" hidden><img id="texture-loss" alt="" /><figcaption data-i18n="device.loss">消える部分</figcaption></figure>
+              </div>
+              <p id="texture-device-changes" role="status" hidden></p>
+              <p id="texture-device-note" data-i18n="device.note">外側6面と中央3面に貼れます。同じ絵と設定なら複数の面で共用できます。</p>
+              <details class="texture-pattern-panel">
+                <summary data-i18n="texture.patterns">内蔵パターン</summary>
+                <div class="texture-pattern-content">
+                  <select id="texture-pattern">
+                    <option value="horizontal-bars" data-i18n="pattern.horizontalBars">横じま</option>
+                    <option value="vertical-bars" data-i18n="pattern.verticalBars">縦じま</option>
+                    <option value="thin-horizontal-bars" data-i18n="pattern.thinHorizontalBars">細い横じま</option>
+                    <option value="thin-vertical-bars" data-i18n="pattern.thinVerticalBars">細い縦じま</option>
+                    <option value="checker" data-i18n="pattern.checker">市松模様</option>
+                    <option value="large-checker" data-i18n="pattern.largeChecker">大きな市松模様</option>
+                    <option value="grid" data-i18n="pattern.grid">格子</option>
+                    <option value="window-grid" data-i18n="pattern.windowGrid">窓格子</option>
+                    <option value="dots" data-i18n="pattern.dots">水玉</option>
+                    <option value="large-dots" data-i18n="pattern.largeDots">大きな水玉</option>
+                    <option value="diagonal" data-i18n="pattern.diagonal">斜めじま</option>
+                    <option value="crosshatch" data-i18n="pattern.crosshatch">交差線</option>
+                    <option value="brick" data-i18n="pattern.brick">レンガ</option>
+                    <option value="fence" data-i18n="pattern.fence">柵</option>
+                    <option value="frame" data-i18n="pattern.frame">枠</option>
+                    <option value="cross" data-i18n="pattern.cross">十字</option>
+                  </select>
+                  <div class="texture-pattern-colors">
+                    <label><span data-i18n="texture.patternColor">模様</span> <input type="color" id="texture-pattern-fg" value="#ffffff" /></label>
+                    <label><span data-i18n="texture.backgroundColor">背景</span> <input type="color" id="texture-pattern-bg" value="#000000" /></label>
+                  </div>
+                  <label class="texture-transparent-toggle"><input type="checkbox" id="texture-pattern-transparent" checked /> <span data-i18n="texture.transparentBackground">背景を透明にする</span></label>
+                  <button type="button" onclick="loadBuiltInTexturePattern()" data-i18n="texture.usePattern">このパターンを使う</button>
+                </div>
+              </details>
+              <div class="texture-face-section">
+                <div id="texture-face-label" class="texture-section-label" data-i18n="texture.facesMultiple">貼る面</div>
+                <div id="texture-face-grid" class="texture-face-grid">
+                  <label><input type="checkbox" value="x-" />X-</label>
+                  <label><input type="checkbox" value="x+" />X+</label>
+                  <label><input type="checkbox" value="y-" />Y-</label>
+                  <label><input type="checkbox" value="y+" />Y+</label>
+                  <label><input type="checkbox" value="z-" />Z-</label>
+                  <label><input type="checkbox" value="z+" checked />Z+</label>
+                  <label><input type="checkbox" value="x-center" />X <span data-i18n="texture.center">中央</span></label>
+                  <label><input type="checkbox" value="y-center" />Y <span data-i18n="texture.center">中央</span></label>
+                  <label><input type="checkbox" value="z-center" />Z <span data-i18n="texture.center">中央</span></label>
+                </div>
+              </div>
+              <div class="ctrl-row">
+                <label data-i18n="device.tileWidth" for="texture-size-x">1枚の幅（m）</label>
+                <input type="number" id="texture-size-x" min="0.1" max="10" step="0.1" value="1" />
+              </div>
+              <div class="ctrl-row">
+                <label data-i18n="device.tileHeight" for="texture-size-y">1枚の高さ（m）</label>
+                <input type="number" id="texture-size-y" min="0.1" max="10" step="0.1" value="1" />
+              </div>
+              <div class="ctrl-row">
+                <label data-i18n="device.tileRotation" for="texture-rotation">回転（度）</label>
+                <input type="number" id="texture-rotation" min="-180" max="180" step="1" value="0" />
+              </div>
+              <div class="texture-transform-buttons">
+                <button type="button" onclick="adjustTextureRotation(-90)">↶ 90°</button>
+                <button type="button" onclick="adjustTextureRotation(90)">↷ 90°</button>
+                <label><input type="checkbox" id="texture-flip-x" /> <span data-i18n="texture.flipX">左右反転</span></label>
+                <label><input type="checkbox" id="texture-flip-y" /> <span data-i18n="texture.flipY">上下反転</span></label>
+              </div>
+              <div class="btn-group" style="grid-template-columns: 1fr 1fr; margin: 8px 0 0">
+                <button type="button" onclick="applySelectedTexturePreview()" style="color: #0f8" data-i18n="common.apply">適用</button>
+                <button type="button" onclick="removeSelectedTexturePreview()" style="color: #f66" data-i18n="texture.removeFaces">選択面から削除</button>
+              </div>
+              <div id="texture-binding-list" class="texture-binding-list"></div>
+              <button type="button" onclick="removeAllTexturePreviews()" class="texture-remove-all" data-i18n="texture.removeAll">すべて削除</button>
+              <div class="texture-panel-hint" data-i18n="texture.hint">適用すると、選択した面にある以前の割り当てを置き換えます。画像はGBG用の64×64に変換されます。</div>
+            </div>
+          </details>
+        </div>
+      </div>
+    </div>
+    <!-- MODAL POPUP -->
+    <div id="props-modal">
+      <div class="modal-box">
+        <div class="modal-header">
+          <span class="modal-title" data-i18n="report.header">シーン・オブジェクト一覧</span>
+          <button
+            class="modal-close"
+            onclick="document.getElementById(&#34;props-modal&#34;).style.display=&#34;none&#34;"
+            data-i18n-title="common.close"
+            data-i18n-aria-label="common.close"
+            data-i18n-title="common.close" title="閉じる"
+            data-i18n-aria-label="common.close" aria-label="閉じる"
+          >
+            ×
+          </button>
+        </div>
+        <div class="modal-body" id="modal-content"></div>
+      </div>
+    </div>
+    <!-- MODAL DE DETALLE (TARJETA) -->
+    <div id="detail-modal">
+      <!-- Botón Invisible Izquierda -->
+      <div class="nav-zone nav-left" onclick="navigateDetail(-1)">&#8249;</div>
+      <div class="card-box">
+        <button class="card-close" onclick="closeDetail()" data-i18n-title="common.close" data-i18n-aria-label="common.close" title="閉じる" aria-label="閉じる">×</button>
+        <div class="card-header">
+          <div class="card-title" id="card-name" data-i18n="detail.objectName">オブジェクト名</div>
+          <div class="card-subtitle" id="card-type" data-i18n="object.type.cube">直方体</div>
+          <!-- Pequeña línea de color decorativa -->
+          <div
+            id="card-color-strip"
+            style="
+              height: 4px;
+              width: 100%;
+              position: absolute;
+              bottom: 0;
+              left: 0;
+            "
+          ></div>
+        </div>
+        <div class="card-body">
+          <div style="text-align: center; margin-bottom: 10px">
+            <span class="card-label" data-i18n="detail.hexColor">16進カラー：</span
+            ><span id="card-hex" style="font-family: monospace; color: #fff"
+              >#FFFFFF</span
+            >
+          </div>
+          <hr style="border: 0; border-top: 1px solid #333; width: 100%" />
+          <div class="card-grid">
+            <div>
+              <div class="card-label" data-i18n="detail.position">位置</div>
+              <div id="card-pos"></div>
+            </div>
+            <div>
+              <div class="card-label" data-i18n="detail.rotation">回転</div>
+              <div id="card-rot"></div>
+            </div>
+            <div>
+              <div class="card-label" data-i18n="detail.scale">サイズ</div>
+              <div id="card-scl"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <!-- Botón Invisible Derecha -->
+      <div class="nav-zone nav-right" onclick="navigateDetail(1)">&#8250;</div>
+    </div>
+    <div
+      id="startup-error"
+      style="display: none; position: fixed; inset: 16px; z-index: 9999; padding: 16px; overflow: auto; background: #2a0d0d; border: 1px solid #ff5a5a; color: #ffd6d6; font: 13px/1.5 monospace"
+    ></div>
+    <script>
+      window.addEventListener(
+        "error",
+        (event) => {
+          const panel = document.getElementById("startup-error");
+          if (!panel || panel.style.display === "block") return;
+          panel.style.display = "block";
+          panel.textContent = `${document.documentElement.lang === 'en' ? 'Editor startup error' : 'エディター起動エラー'}: ${event.message || "Unknown error"}\n${event.filename || ""}:${event.lineno || ""}`;
+        },
+        { once: true },
+      );
+    </script>
+    <script>/* __BROWSER_DEPENDENCIES__ */</script>
+    <script type="module">
+      const { THREE, OrbitControls, TransformControls, zipSync } = GBGDependencies;
+      /* __LOCALIZATION__ */
+      const localizer = createLocalizer({ document });
+      const tr = (key, params) => localizer.t(key, params);
+      function refreshLocalizedEditorUi() {
+        updateProjectionToggle();
+        refreshTree();
+        syncTexturePanel();
+        if (selectedObject) {
+          syncUI();
+          const colorLabel = document.querySelector("#row-prop-color label");
+          const scaleInfo = document.getElementById("scale-info");
+          if (colorLabel)
+            colorLabel.innerText = tr(
+              hasMultipleSelection()
+                ? "properties.colorAll"
+                : "properties.color",
+            );
+          if (scaleInfo)
+            scaleInfo.innerText = hasMultipleSelection()
+              ? tr("selection.count", { count: selectedObjects.size })
+              : tr("properties.groupScale");
+        }
+        if (document.getElementById("props-modal").style.display === "flex")
+          window.showAllProperties();
+        if (document.getElementById("detail-modal").style.display === "flex")
+          renderCard();
+      }
+      document
+        .getElementById("language-select")
+        .addEventListener("change", (event) => {
+          localizer.setLocale(event.target.value);
+          refreshLocalizedEditorUi();
+        });
+      /* __ARDUINO_FORMAT__ */
+      let scene = new THREE.Scene(),
+        container = document.getElementById("canvas-container"),
+        camera = new THREE.PerspectiveCamera(
+          45,
+          container.clientWidth / container.clientHeight,
+          0.1,
+          1e3,
+        ),
+        renderer = new THREE.WebGLRenderer({ antialias: !0 }),
+        orbit =
+          ((renderer.shadowMap.enabled = !0),
+          (renderer.shadowMap.type = THREE.PCFSoftShadowMap),
+          renderer.setSize(container.clientWidth, container.clientHeight),
+          container.appendChild(renderer.domElement),
+          camera.position.set(15, 12, 22),
+          new OrbitControls(camera, renderer.domElement)),
+        worldLHS =
+          ((orbit.enableDamping = !0),
+          (orbit.mouseButtons = {
+            LEFT: null,
+            MIDDLE: THREE.MOUSE.PAN,
+            RIGHT: THREE.MOUSE.ROTATE,
+          }),
+          new THREE.Group()),
+        currentGridSize = ((worldLHS.scale.z = -1), scene.add(worldLHS), 40),
+        gridHelper = new THREE.GridHelper(40, 50, 3355443, 2236962),
+        floor =
+          (scene.add(gridHelper),
+          new THREE.Mesh(
+            new THREE.PlaneGeometry(40, 40),
+            new THREE.MeshStandardMaterial({
+              color: 16777215,
+              side: THREE.DoubleSide,
+              transparent: !0,
+              opacity: 1,
+            }),
+          )),
+        sunLight =
+          ((floor.rotation.x = Math.PI / 2),
+          (floor.visible = !1),
+          (floor.receiveShadow = !0),
+          scene.add(floor),
+          scene.add(new THREE.AmbientLight(16777215, 0.4)),
+          new THREE.DirectionalLight(16777215, 1)),
+        d =
+          ((sunLight.castShadow = !0),
+          (sunLight.shadow.mapSize.width = 2048),
+          (sunLight.shadow.mapSize.height = 2048),
+          50),
+        axisGroup =
+          ((sunLight.shadow.camera.left = -d),
+          (sunLight.shadow.camera.right = d),
+          (sunLight.shadow.camera.top = d),
+          (sunLight.shadow.camera.bottom = -d),
+          (sunLight.shadow.camera.near = 0.5),
+          (sunLight.shadow.camera.far = 100),
+          (sunLight.shadow.bias = -5e-4),
+          scene.add(sunLight),
+          new THREE.Group());
+      function createAxisSystem() {
+        var e = 20;
+        function t(e, t) {
+          var o = document.createElement("canvas"),
+            a = ((o.width = 64), (o.height = 32), o.getContext("2d")),
+            t =
+              ((a.fillStyle = t),
+              (a.font = "Bold 24px Arial"),
+              (a.textAlign = "center"),
+              (a.textBaseline = "middle"),
+              a.fillText(e, 32, 16),
+              new THREE.CanvasTexture(o)),
+            a = new THREE.Sprite(
+              new THREE.SpriteMaterial({ map: t, depthTest: !1 }),
+            );
+          return (a.scale.set(2, 1, 1), a);
+        }
+        var o = new THREE.LineBasicMaterial({ color: 16711680 }),
+          a = new THREE.LineBasicMaterial({ color: 65280 }),
+          r = new THREE.LineBasicMaterial({ color: 17663 }),
+          n = new THREE.BufferGeometry().setFromPoints([
+            new THREE.Vector3(-e, 0, 0),
+            new THREE.Vector3(e, 0, 0),
+          ]),
+          n = new THREE.Line(n, o),
+          o = ((n.position.y = 0.02), axisGroup.add(n), t("+X", "#ff4444")),
+          n = (o.position.set(21, 0, 0), axisGroup.add(o), t("-X", "#ff4444")),
+          o =
+            (n.position.set(-21, 0, 0),
+            axisGroup.add(n),
+            new THREE.BufferGeometry().setFromPoints([
+              new THREE.Vector3(0, -e, 0),
+              new THREE.Vector3(0, e, 0),
+            ])),
+          n = (axisGroup.add(new THREE.Line(o, a)), t("+Y", "#44ff44")),
+          o = (n.position.set(0, 21, 0), axisGroup.add(n), t("-Y", "#44ff44")),
+          a =
+            (o.position.set(0, -21, 0),
+            axisGroup.add(o),
+            new THREE.BufferGeometry().setFromPoints([
+              new THREE.Vector3(0, 0, -e),
+              new THREE.Vector3(0, 0, e),
+            ])),
+          n = new THREE.Line(a, r),
+          o = ((n.position.y = 0.02), axisGroup.add(n), t("+Z", "#4444ff")),
+          e = (o.position.set(0, 0, -21), axisGroup.add(o), t("-Z", "#4444ff"));
+        (e.position.set(0, 0, 21), axisGroup.add(e));
+      }
+      ((axisGroup.visible = !1), scene.add(axisGroup), createAxisSystem());
+      /* __GAME_CAMERA__ */
+      const gameCameraRig = createGameCameraRig(THREE);
+      const gamePreviewImage = document.getElementById("game-preview-image");
+      const gameCameraButtons = {
+        pos: document.getElementById("game-camera-pos"),
+        target: document.getElementById("game-camera-target"),
+      };
+      const gameCameraInputs = {
+        pos: [...document.querySelectorAll('[data-camera-point="pos"]')],
+        target: [...document.querySelectorAll('[data-camera-point="target"]')],
+      };
+      const gameCameraFovInput = document.getElementById("game-camera-fov");
+      const sceneStorageKey = "gbg_scene_plus_save";
+      let autosavePaused = false;
+      let gameCameraData;
+      let activeGameMarker = null;
+      let previousObjectMode = null;
+      scene.add(gameCameraRig.guides);
+
+      function setGameCamera(data) {
+        gameCameraData = normalizeGameCamera(data);
+        gameCameraRig.update(gameCameraData);
+        for (const [key, inputs] of Object.entries(gameCameraInputs)) {
+          inputs.forEach((input, axis) => { input.value = gameCameraData[key][axis]; });
+        }
+        gameCameraFovInput.value = gameCameraData.fovH;
+      }
+
+      function editGameCamera(data) {
+        const before = JSON.stringify(gameCameraData);
+        setGameCamera(data);
+        if (before !== JSON.stringify(gameCameraData)) commitState();
+      }
+
+      setGameCamera();
+      for (const [key, inputs] of Object.entries(gameCameraInputs)) {
+        gameCameraButtons[key].addEventListener("click", () => selectGameMarker(key));
+        inputs.forEach((input, axis) => {
+          input.addEventListener("change", () => {
+            const next = [...gameCameraData[key]];
+            next[axis] = Number.isFinite(input.valueAsNumber) ? input.valueAsNumber : next[axis];
+            editGameCamera({ ...gameCameraData, [key]: next });
+          });
+        });
+      }
+      gameCameraFovInput.addEventListener("change", () => {
+        const fovH = gameCameraFovInput.valueAsNumber;
+        editGameCamera({ ...gameCameraData, fovH: Number.isFinite(fovH) ? fovH : gameCameraData.fovH });
+      });
+
+      let transform = new TransformControls(camera, renderer.domElement),
+        groupProxy = (scene.add(transform), new THREE.Object3D()),
+        proxyState =
+          (scene.add(groupProxy),
+          {
+            pos: new THREE.Vector3(),
+            quat: new THREE.Quaternion(),
+            scale: new THREE.Vector3(),
+          }),
+        selectedObject = null,
+        selectedObjects = new Set(),
+        globalRenderMode = "colors",
+        objectCounter = { cube: 0, cylinder: 0, sphere: 0, group: 0 },
+        isLoading = !1,
+        keyboardHandler = null;
+      let selectionHelperGroup = new THREE.Group();
+      scene.add(selectionHelperGroup);
+      function selectGameMarker(key) {
+        if (!activeGameMarker) {
+          selectObject(null);
+          previousObjectMode = transform.getMode();
+        }
+        activeGameMarker = key;
+        for (const [point, button] of Object.entries(gameCameraButtons)) {
+          button.setAttribute("aria-pressed", String(point === key));
+        }
+        document.getElementById("no-selection").style.display = "none";
+        transform.setMode("translate");
+        updateToolHintStyle("translate");
+        transform.attach(gameCameraRig.markers[key]);
+      }
+
+      function releaseGameMarker() {
+        if (!activeGameMarker) return;
+        gameCameraButtons[activeGameMarker].setAttribute("aria-pressed", "false");
+        activeGameMarker = null;
+        transform.detach();
+        transform.setMode(previousObjectMode);
+        updateToolHintStyle(previousObjectMode);
+      }
+
+      function updateSceneBounds() {
+        if (!isLoading) {
+          let t = new THREE.Box3(),
+            o = !1,
+            e =
+              (worldLHS.children.forEach((e) => {
+                e.userData.isEditorObj &&
+                  ((e = new THREE.Box3().setFromObject(e)),
+                  t.union(e),
+                  (o = !0));
+              }),
+              40);
+          o &&
+            ((r = Math.max(
+              Math.abs(t.min.x),
+              Math.abs(t.max.x),
+              Math.abs(t.min.z),
+              Math.abs(t.max.z),
+            )),
+            (e = Math.max(40, 2 * r + 20)));
+          var r = document.getElementById("gridSizeInput");
+          let a = parseFloat(r.value);
+          ((!a || a <= 0) && (a = 0.8), (e = 20 * Math.ceil(e / 20)));
+          var r = Math.max(1, Math.round(e / a));
+          (e === currentGridSize && gridHelper.userData.cellSize === a) ||
+            (scene.remove(gridHelper),
+            ((gridHelper = new THREE.GridHelper(
+              e,
+              r,
+              3355443,
+              2236962,
+            )).userData.cellSize = a),
+            (gridHelper.visible =
+              document.getElementById("showGridHelper").checked),
+            paintGrid(gridHelper),
+            scene.add(gridHelper),
+            (r = e / 40),
+            floor.scale.set(r, r, 1),
+            (currentGridSize = e));
+        }
+      }
+      /* __HISTORY_MANAGER__ */
+      const { commitState, undo, redo } = createHistoryManager({
+        capture: () => ({ json: serialize(), assets: getTextureAssetsObject() }),
+        restore: ({ json, assets }) => load(json, assets),
+        beforeCommit: updateSceneBounds,
+        afterCommit: () => autoSave(),
+        canCommit: () => !isLoading,
+      });
+      ((window.undo = undo),
+        (window.redo = redo),
+        (window.clearScene = () => {
+          if (confirm(tr("confirm.clearScene"))) {
+            ((worldLHS.children = []), worldLHS.add(new THREE.Group()));
+            let t = [];
+            (worldLHS.traverse((e) => {
+              e.userData.isEditorObj && t.push(e);
+            }),
+              t.forEach((e) => e.parent.remove(e)),
+              (objectCounter = { cube: 0, cylinder: 0, sphere: 0, group: 0 }),
+              textureAssets.clear(),
+              setGameCamera(),
+              selectObject(null),
+              refreshTree(),
+              commitState());
+          }
+        }));
+      let currentReportList = [],
+        currentDetailIndex = 0;
+      function updateNavArrows() {
+        var e = document.querySelector(".nav-left"),
+          t = document.querySelector(".nav-right");
+        (0 === currentDetailIndex
+          ? e.classList.add("nav-disabled")
+          : e.classList.remove("nav-disabled"),
+          currentDetailIndex === currentReportList.length - 1
+            ? t.classList.add("nav-disabled")
+            : t.classList.remove("nav-disabled"));
+      }
+      function renderCard() {
+        var e = currentReportList[currentDetailIndex];
+        if (e) {
+          ((document.getElementById("card-name").innerText = e.name),
+            (document.getElementById("card-type").innerText =
+              tr("object.type." + e.userData.type)));
+          var t = e.userData.color || "#ffffff";
+          ((document.getElementById("card-color-strip").style.background = t),
+            (document.getElementById("card-hex").innerText = t),
+            (document.getElementById("card-hex").style.color = t));
+          let a = (e) => e.toFixed(4);
+          var t = THREE.MathUtils.radToDeg(e.rotation.x),
+            o = THREE.MathUtils.radToDeg(e.rotation.y),
+            r = THREE.MathUtils.radToDeg(e.rotation.z),
+            n = (e, t, o) => `
+	<div class="card-big-val val-x">${a(e)}</div>
+	<div class="card-big-val val-y">${a(t)}</div>
+	<div class="card-big-val val-z">${a(o)}</div>
+`;
+          ((document.getElementById("card-pos").innerHTML = n(
+            e.position.x,
+            e.position.y,
+            e.position.z,
+          )),
+            (document.getElementById("card-rot").innerHTML = n(t, o, r)),
+            (document.getElementById("card-scl").innerHTML = n(
+              e.scale.x,
+              e.scale.y,
+              e.scale.z,
+            )));
+        }
+      }
+      function updateGizmoSnap(e) {
+        e
+          ? (transform.setTranslationSnap(0.1),
+            transform.setRotationSnap(THREE.MathUtils.degToRad(5)),
+            transform.setScaleSnap(0.1))
+          : (transform.setTranslationSnap(null),
+            transform.setRotationSnap(null),
+            transform.setScaleSnap(null));
+      }
+      function updateViewportCamera() {
+        let e = container.clientWidth / container.clientHeight;
+        (camera.isPerspectiveCamera
+          ? (camera.aspect = e)
+          : ((e = camera.userData.orthoHalfHeight || 10),
+            (camera.left = -e * (container.clientWidth / container.clientHeight)),
+            (camera.right = e * (container.clientWidth / container.clientHeight)),
+            (camera.top = e),
+            (camera.bottom = -e)),
+          camera.updateProjectionMatrix(),
+          renderer.setSize(container.clientWidth, container.clientHeight));
+      }
+      function updateProjectionToggle() {
+        let e = document.getElementById("projection-toggle");
+        e &&
+          ((e.innerText = camera.isPerspectiveCamera
+            ? tr("view.perspective")
+            : tr("view.orthographic")),
+          e.classList.toggle("active", camera.isOrthographicCamera));
+      }
+      /* __CAMERA_NAVIGATION__ */
+      function activateCamera(e) {
+        ((camera = e),
+          (orbit.object = camera),
+          (transform.camera = camera),
+          updateViewportCamera(),
+          orbit.update(),
+          updateProjectionToggle());
+      }
+      window.setCameraView = (e) => {
+        let t = orbit.target.clone(),
+          o = Math.max(5, camera.position.distanceTo(t)),
+          a = new THREE.Vector3(...getCameraViewDirection(e)).normalize();
+        (camera.position.copy(t).addScaledVector(a, o),
+          camera.up.set(0, 1, 0),
+          camera.lookAt(t),
+          orbit.target.copy(t),
+          settleOrbitAfterCameraSnap(orbit));
+      };
+      window.toggleCameraProjection = () => {
+        let e = container.clientWidth / container.clientHeight,
+          t;
+        if (camera.isPerspectiveCamera) {
+          let o = Math.max(
+            1,
+            camera.position.distanceTo(orbit.target) *
+              Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2),
+          );
+          ((t = new THREE.OrthographicCamera(-o * e, o * e, o, -o, 0.1, 1e3)),
+            (t.userData.orthoHalfHeight = o));
+        } else t = new THREE.PerspectiveCamera(45, e, 0.1, 1e3);
+        (t.position.copy(camera.position),
+          t.quaternion.copy(camera.quaternion),
+          t.up.copy(camera.up),
+          activateCamera(t));
+      };
+      window.addEventListener("resize", updateViewportCamera);
+      // Keep the renderer in sync when CSS changes the viewport size (mobile sheet, rotation, address bar).
+      if (typeof ResizeObserver === "function") {
+        let resizeFrame = 0;
+        new ResizeObserver(() => {
+          cancelAnimationFrame(resizeFrame);
+          resizeFrame = requestAnimationFrame(updateViewportCamera);
+        }).observe(container);
+      }
+      /* Background tones: the old pure black hid black objects, so gray is the default. */
+      const BACKGROUND_TONES = {
+        gray: { clear: 0x4d5259, center: 0x9aa0a8, line: 0x6b7078 },
+        light: { clear: 0xaab4be, center: 0x6a737c, line: 0x8f99a3 },
+        black: { clear: 0x000000, center: 0x333333, line: 0x222222 },
+      };
+      const BACKGROUND_TONE_KEY = "gbg3d.backgroundTone";
+      let backgroundTone = "gray";
+      try {
+        const stored = localStorage.getItem(BACKGROUND_TONE_KEY);
+        if (stored && BACKGROUND_TONES[stored]) backgroundTone = stored;
+      } catch {}
+      function paintGrid(grid) {
+        const tone = BACKGROUND_TONES[backgroundTone];
+        const position = grid.geometry.attributes.position;
+        const color = grid.geometry.attributes.color;
+        if (!position || !color) return;
+        const center = new THREE.Color(tone.center);
+        const line = new THREE.Color(tone.line);
+        for (let i = 0; i < position.count; i += 2) {
+          const isCenter =
+            (position.getX(i) === 0 && position.getX(i + 1) === 0) ||
+            (position.getZ(i) === 0 && position.getZ(i + 1) === 0);
+          const c = isCenter ? center : line;
+          color.setXYZ(i, c.r, c.g, c.b);
+          color.setXYZ(i + 1, c.r, c.g, c.b);
+        }
+        color.needsUpdate = true;
+      }
+      function applyBackgroundTone(name) {
+        if (!BACKGROUND_TONES[name]) name = "gray";
+        backgroundTone = name;
+        const tone = BACKGROUND_TONES[name];
+        renderer.setClearColor(tone.clear, 1);
+        container.style.background = "#" + tone.clear.toString(16).padStart(6, "0");
+        paintGrid(gridHelper);
+        document.body.dataset.backgroundTone = name;
+        const select = document.getElementById("backgroundTone");
+        if (select) select.value = name;
+        try {
+          localStorage.setItem(BACKGROUND_TONE_KEY, name);
+        } catch {}
+      }
+      window.cycleBackgroundTone = () => {
+        const names = Object.keys(BACKGROUND_TONES);
+        applyBackgroundTone(names[(names.indexOf(backgroundTone) + 1) % names.length]);
+      };
+      document
+        .getElementById("backgroundTone")
+        .addEventListener("change", (event) => applyBackgroundTone(event.target.value));
+      applyBackgroundTone(backgroundTone);
+      /* Phone layout: touch devices whose screen is phone-sized in both directions. */
+      const mobileQuery = window.matchMedia(
+        "(pointer: coarse) and (max-width: 932px) and (max-height: 932px)",
+      );
+      function isMobileUi() {
+        return document.body.classList.contains("mobile-ui");
+      }
+      function applyMobileUi() {
+        document.body.classList.toggle("mobile-ui", mobileQuery.matches);
+        if (!mobileQuery.matches) {
+          document.body.classList.remove("mobile-view-open", "mobile-game-full", "mobile-sheet-closed");
+          syncMobileOverlayButtons();
+        }
+      }
+      function syncMobileOverlayButtons() {
+        document
+          .getElementById("mobile-view-toggle")
+          .setAttribute("aria-expanded", String(document.body.classList.contains("mobile-view-open")));
+        document
+          .getElementById("mobile-game-toggle")
+          .setAttribute("aria-pressed", String(document.body.classList.contains("mobile-game-full")));
+      }
+      window.toggleMobileOverlay = (kind) => {
+        const className = kind === "game" ? "mobile-game-full" : "mobile-view-open";
+        const other = kind === "game" ? "mobile-view-open" : "mobile-game-full";
+        document.body.classList.remove(other);
+        document.body.classList.toggle(className);
+        syncMobileOverlayButtons();
+      };
+      window.setMobileTab = (tab) => {
+        document.body.dataset.mobileTab = tab;
+        document.body.classList.remove("mobile-sheet-closed");
+        document.querySelectorAll("#mobile-tabs [data-mobile-tab]").forEach((button) => {
+          button.setAttribute("aria-selected", String(button.dataset.mobileTab === tab));
+        });
+        document.querySelector(".mobile-sheet-toggle").setAttribute("aria-expanded", "true");
+      };
+      window.toggleMobileSheet = () => {
+        const closed = document.body.classList.toggle("mobile-sheet-closed");
+        document.querySelector(".mobile-sheet-toggle").setAttribute("aria-expanded", String(!closed));
+      };
+      function syncVisibilityToggle() {
+        const button = document.getElementById("obj-visible-toggle");
+        if (!button || !selectedObject) return;
+        const visible = selectedObject.visible;
+        button.setAttribute("aria-pressed", String(visible));
+        button.textContent = tr(visible ? "properties.visibleOn" : "properties.visibleOff");
+      }
+      window.toggleSelectedVisibility = () => {
+        if (!selectedObject) return;
+        const visible = !selectedObject.visible;
+        selectedObjects.forEach((target) => {
+          target.visible = visible;
+        });
+        refreshTree();
+        commitState();
+      };
+      document.body.dataset.mobileTab = "list";
+      applyMobileUi();
+      mobileQuery.addEventListener("change", applyMobileUi);
+      /* __SCENE_CONSTRAINTS__ */
+      const { enforceConstraints } = createSceneConstraints({ THREE });
+      function updateToolHintStyle(e) {
+        document
+          .querySelectorAll(".hint-item")
+          .forEach((e) => e.classList.remove("active-tool"));
+        e = document.getElementById(
+          "hint-" + ("translate" === e ? "m" : "rotate" === e ? "r" : "s"),
+        );
+        e && e.classList.add("active-tool");
+      }
+      function getFaceTex(e, t, o = 0) {
+        var a = document.createElement("canvas"),
+          r = ((a.width = 512), (a.height = 512), a.getContext("2d"));
+        return (
+          (r.fillStyle = t),
+          r.fillRect(0, 0, 512, 512),
+          r.translate(256, 256),
+          r.scale(-1, 1),
+          o && r.rotate((o * Math.PI) / 180),
+          (r.fillStyle = "white"),
+          (r.font = "bold 120px Arial"),
+          (r.textAlign = "center"),
+          (r.textBaseline = "middle"),
+          r.fillText(e, 0, 0),
+          new THREE.CanvasTexture(a)
+        );
+      }
+      ((window.showAllProperties = () => {
+        var e = document.getElementById("props-modal"),
+          t = document.getElementById("modal-content");
+        currentReportList = [];
+        let sizeWarningCount = 0;
+        let d = `<table class="prop-table"><thead><tr>
+	<th style="width:20%">${tr("report.name")}</th>
+	<th style="width:8%">${tr("report.type")}</th>
+	<th style="width:8%">${tr("report.color")}</th>
+	<th style="width:18%">${tr("report.scale")}</th>
+	<th style="width:18%">${tr("report.position")}</th>
+	<th style="width:18%">${tr("report.rotation")}</th>
+</tr></thead><tbody>`;
+        (worldLHS.traverse((e) => {
+          if (e.userData.isEditorObj && "group" !== e.userData.type) {
+            currentReportList.push(e);
+            const sizeWarning = hasOutOfRangeSize(e.scale);
+            if (sizeWarning) sizeWarningCount += 1;
+            var t = e.userData.color || "#ffffff";
+            let a = (e) => e.toFixed(4);
+            var o = THREE.MathUtils.radToDeg(e.rotation.x),
+              r = THREE.MathUtils.radToDeg(e.rotation.y),
+              n = THREE.MathUtils.radToDeg(e.rotation.z),
+              l = (e, t, o) => `
+			<span class="axis-val"><span class="axis-lbl">X:</span><span class="val-x">${a(e)}</span></span>
+			<span class="axis-val"><span class="axis-lbl">Y:</span><span class="val-y">${a(t)}</span></span>
+			<span class="axis-val"><span class="axis-lbl">Z:</span><span class="val-z">${a(o)}</span></span>
+		`,
+              s = e.name,
+              i = 25 < s.length ? s.substring(0, 25) + "..." : s;
+            d += `<tr class="prop-row" onclick="openDetail('${e.uuid}')">
+			<td title="${s}" style="color:white; font-weight:bold;">${i}</td>
+			<td style="color:#888;">${tr("object.type." + e.userData.type)}</td>
+			<td><span class="color-swatch" style="background:${t}"></span></td>
+			<td title="${e.scale.toArray().join(", ")}">${sizeWarning ? '<span class="size-warning-mark">⚠</span> ' : ""}${l(e.scale.x, e.scale.y, e.scale.z)}</td>
+			<td>${l(e.position.x, e.position.y, e.position.z)}</td>
+			<td>${l(o, r, n)}</td>
+		</tr>`;
+          }
+        }),
+          0 === currentReportList.length &&
+            (d +=
+              '<tr><td colspan="6" style="text-align:center; padding:30px; color:#555;">' +
+              tr("report.empty") +
+              "</td></tr>"),
+          (d =
+            d +
+            "</tbody></table>" +
+            `
+	<div style="padding: 15px; border-top: 1px solid #333; text-align: right; background: #1a1a1a;">
+		<div id="arduino-export-summary" class="export-summary"></div>
+		<button type="button" id="btn-save-textures" onclick="downloadTextureExport()">
+			${tr("report.saveTextures")}
+		</button>
+		<button id="btn-copy-arduino" onclick="copyArduinoToClipboard()" 
+        style="padding: 10px 20px; font-weight: bold; font-size: 12px; color: var(--accent); border: 1px solid var(--accent); background: #222;">
+			${tr("report.copyArduino")}
+		</button>
+		<button onclick="downloadArduinoExport()"
+        style="padding: 10px 20px; margin-left: 8px; font-weight: bold; font-size: 12px; color: #8fd3ff; border: 1px solid #3d80a8; background: #222;">
+			${tr("report.saveArduino")}
+		</button>
+	</div>
+`),
+          (t.innerHTML = `<p class="size-warning-report ${sizeWarningCount ? 'size-warning-message' : ''}">${tr("report.sizeOutOfRange", { count: sizeWarningCount })}</p>` + d),
+          renderArduinoExportSummary(),
+          (e.style.display = "flex"));
+      }),
+        (window.openDetail = (t) => {
+          var e = currentReportList.findIndex((e) => e.uuid === t);
+          -1 !== e &&
+            ((currentDetailIndex = e),
+            renderCard(),
+            updateNavArrows(),
+            (document.getElementById("detail-modal").style.display = "flex"));
+        }),
+        (window.closeDetail = () => {
+          document.getElementById("detail-modal").style.display = "none";
+        }),
+        (window.navigateDetail = (e) => {
+          e = currentDetailIndex + e;
+          e < 0 ||
+            e >= currentReportList.length ||
+            ((currentDetailIndex = e), renderCard(), updateNavArrows());
+        }),
+        transform.addEventListener("dragging-changed", (e) => {
+          ((orbit.enabled = !e.value),
+            e.value
+              ? selectedObject &&
+                (hasMultipleSelection() || "group" === selectedObject.userData.type) &&
+                (proxyState.pos.copy(groupProxy.position),
+                proxyState.quat.copy(groupProxy.quaternion),
+                proxyState.scale.copy(groupProxy.scale))
+              : commitState());
+        }),
+        transform.addEventListener("objectChange", () => {
+          if (!activeGameMarker) return;
+          const { x, y, z } = gameCameraRig.markers[activeGameMarker].position;
+          const position = [x, y, -z].map((value) => Math.round(value * 10000) / 10000);
+          setGameCamera({ ...gameCameraData, [activeGameMarker]: position });
+        }),
+        transform.addEventListener("change", () => {
+          if (transform.dragging && selectedObject) {
+            if (hasMultipleSelection() || "group" === selectedObject.userData.type) {
+              let r = [];
+              (hasMultipleSelection()
+                ? (r = getBatchTargets())
+                : selectedObject.traverse((e) => {
+                    e !== selectedObject &&
+                      e.userData.isEditorObj &&
+                      "group" !== e.userData.type &&
+                      r.push(e);
+                  }),
+              groupProxy.position.clampScalar(-100, 100));
+              var e = new THREE.Vector3().subVectors(
+                groupProxy.position,
+                proxyState.pos,
+              );
+              if (0 < e.lengthSq()) {
+                let t = new THREE.Vector3(e.x, e.y, -e.z);
+                (r.forEach((e) => e.position.add(t)),
+                  proxyState.pos.copy(groupProxy.position));
+              }
+              e = new THREE.Quaternion()
+                .copy(groupProxy.quaternion)
+                .multiply(proxyState.quat.clone().invert());
+              if (
+                1e-4 < Math.abs(e.x) ||
+                1e-4 < Math.abs(e.y) ||
+                1e-4 < Math.abs(e.z) ||
+                1e-4 < Math.abs(e.w - 1)
+              ) {
+                let o = new THREE.Quaternion(-e.x, -e.y, e.z, e.w),
+                  a = new THREE.Vector3(
+                    groupProxy.position.x,
+                    groupProxy.position.y,
+                    -groupProxy.position.z,
+                  );
+                (r.forEach((e) => {
+                  var t = new THREE.Vector3().subVectors(e.position, a);
+                  (t.applyQuaternion(o),
+                    e.position.addVectors(a, t),
+                    e.quaternion.premultiply(o));
+                }),
+                  proxyState.quat.copy(groupProxy.quaternion));
+              }
+              const size = groupProxy.scale[getGizmoSizeAxis()];
+              if (transform.getMode() === "scale" && 0.001 < Math.abs(size - proxyState.scale.x)) {
+                let o = 0 === proxyState.scale.x ? 0 : size / proxyState.scale.x,
+                  a = new THREE.Vector3(
+                    groupProxy.position.x,
+                    groupProxy.position.y,
+                    -groupProxy.position.z,
+                  );
+                (r.forEach((e) => {
+                  var t = new THREE.Vector3().subVectors(e.position, a);
+                  (t.multiplyScalar(o),
+                    e.position.copy(a).add(t),
+                    e.scale.multiplyScalar(o));
+                }),
+                  groupProxy.scale.setScalar(size),
+                  proxyState.scale.copy(groupProxy.scale));
+              }
+              r.forEach(enforceConstraints);
+            } else {
+              ((e = groupProxy.position.clone()),
+                (e =
+                  (selectedObject.parent.worldToLocal(e),
+                  selectedObject.position.copy(e),
+                  document.getElementById("globalEulerOrder").value)));
+              (selectedObject.rotation.set(
+                -groupProxy.rotation.x,
+                -groupProxy.rotation.y,
+                groupProxy.rotation.z,
+                e,
+              ),
+                selectedObject.scale.copy(groupProxy.scale),
+                enforceConstraints(selectedObject));
+              if (transform.getMode() === "scale") {
+                const sizeAxis = getGizmoSizeAxis();
+                setObjectSize(selectedObject, sizeAxis, selectedObject.scale[sizeAxis]);
+                groupProxy.scale.copy(selectedObject.scale);
+              }
+            }
+            syncUI();
+          }
+        }));
+      let cylinderSideTex = (() => {
+          var e = document.createElement("canvas");
+          ((e.width = 2048), (e.height = 512));
+          let o = e.getContext("2d");
+          return (
+            [
+              { t: "+X", c: "#800" },
+              { t: "-Z", c: "#44f" },
+              { t: "-X", c: "#f44" },
+              { t: "+Z", c: "#008" },
+            ].forEach((e, t) => {
+              ((o.fillStyle = e.c),
+                o.fillRect(512 * t, 0, 512, 512),
+                o.save(),
+                o.translate(512 * t + 256, 256),
+                o.scale(-1, 1),
+                (o.fillStyle = "white"),
+                (o.font = "bold 120px Arial"),
+                (o.textAlign = "center"),
+                (o.textBaseline = "middle"),
+                o.fillText(e.t, 0, 0),
+                o.restore());
+            }),
+            new THREE.CanvasTexture(e)
+          );
+        })(),
+        textureLib = {
+          cube: () => [
+            new THREE.MeshStandardMaterial({ map: getFaceTex("+X", "#800") }),
+            new THREE.MeshStandardMaterial({ map: getFaceTex("-X", "#f44") }),
+            new THREE.MeshStandardMaterial({
+              map: getFaceTex("+Y", "#060", 180),
+            }),
+            new THREE.MeshStandardMaterial({
+              map: getFaceTex("-Y", "#4f4", -90),
+            }),
+            new THREE.MeshStandardMaterial({ map: getFaceTex("+Z", "#008") }),
+            new THREE.MeshStandardMaterial({ map: getFaceTex("-Z", "#44f") }),
+          ],
+          cylinder: () => [
+            new THREE.MeshStandardMaterial({ map: cylinderSideTex }),
+            new THREE.MeshStandardMaterial({
+              map: getFaceTex("+Y", "#006400", 270),
+            }),
+            new THREE.MeshStandardMaterial({
+              map: getFaceTex("-Y", "#4f4", -90),
+            }),
+          ],
+          sphere: () => textureLib.cube(),
+        };
+      function applyMaterialMode(e) {
+        e && "group" !== e.userData.type &&
+          (("textures" === globalRenderMode
+            ? (e.material = textureLib[e.userData.type]())
+            : (e.material = new THREE.MeshStandardMaterial({
+                color: e.userData.color,
+              }))),
+          (e.userData.texturePreview || e.userData.texturePreviews?.length) &&
+            texturePreviewManager.refresh(e));
+      }
+      /* __TEXTURE_PREVIEW__ */
+      /* __TEXTURE_PATTERNS__ */
+      /* __TEXTURE_ASSETS__ */
+      /* __TEXTURE_EXPORT__ */
+      /* __DEVICE_TEXTURES__ */
+      /* __DEVICE_PNG__ */
+      const textureAssets = new Map();
+      let pendingTextureAssetId = null;
+      let texturePanelRevision = 0;
+      const deviceMode = document.getElementById("texture-device-mode");
+      const textureComparison = document.getElementById("texture-device-comparison");
+      const textureChanges = document.getElementById("texture-device-changes");
+      const convertTexture = document.getElementById("texture-convert");
+
+      function deviceIssueText({ code, label, ...params }) {
+        const message = tr(`device.${code}`, params);
+        return label ? `${label} — ${message}` : message;
+      }
+
+      async function decodeEditorDevicePng(data) {
+        const encoded = data.slice(DEVICE_PNG_PREFIX.length);
+        if (encoded.length > 4 * Math.ceil(4 * 1024 * 1024 / 3)) throw new Error("Oversized PNG");
+        const binary = atob(encoded);
+        if (btoa(binary) !== encoded) throw new Error("Invalid PNG base64");
+        const bytes = Uint8Array.from(binary, (c) => c.charCodeAt(0));
+        const png = parseDevicePng(bytes);
+        if (!png.readPixels) return png;
+        const stream = new Blob(png.chunks).stream().pipeThrough(new DecompressionStream("deflate"));
+        const reader = stream.getReader();
+        const raw = new Uint8Array(png.expectedLength);
+        let length = 0;
+        try {
+          while (true) {
+            const { value, done } = await reader.read();
+            if (done) break;
+            raw.set(value, length);
+            length += value.length;
+          }
+        } finally {
+          await reader.cancel();
+        }
+        return { width: png.width, height: png.height, pixels: png.readPixels(raw.subarray(0, length)) };
+      }
+
+      function textureCanvas() {
+        const canvas = document.createElement("canvas");
+        canvas.width = canvas.height = 64;
+        return canvas;
+      }
+
+      function texturePixelsUrl(pixels) {
+        const canvas = textureCanvas();
+        canvas.getContext("2d").putImageData(new ImageData(new Uint8ClampedArray(pixels), 64, 64), 0, 0);
+        return canvas.toDataURL("image/png");
+      }
+
+      async function readTextureImage(source, device) {
+        if (device && source.startsWith(DEVICE_PNG_PREFIX)) {
+          // Preserve the exact RGB of translucent pixels in supported PNGs.
+          const decoded = await decodeEditorDevicePng(source).catch(() => null);
+          if (decoded?.pixels) return { ...decoded, data: source };
+        }
+        const image = new Image();
+        image.src = source;
+        await image.decode();
+        const canvas = textureCanvas();
+        const ctx = canvas.getContext("2d");
+        ctx.imageSmoothingEnabled = false;
+        ctx.drawImage(image, 0, 0, 64, 64);
+        return { width: image.naturalWidth, height: image.naturalHeight,
+          pixels: ctx.getImageData(0, 0, 64, 64).data, data: canvas.toDataURL("image/png"), original: source };
+      }
+
+      function showPendingTexture(name, image, device) {
+        const id = `texture-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+        let data = image.data;
+        if (device) {
+          const converted = convertDevicePixels(image.pixels);
+          data = texturePixelsUrl(converted.pixels);
+          document.getElementById("texture-source").src = image.original || image.data;
+          document.getElementById("texture-converted").src = data;
+          document.getElementById("texture-loss").src = texturePixelsUrl(converted.lost);
+          document.getElementById("texture-loss-figure").hidden = !converted.erased;
+          textureChanges.textContent = tr("device.changes", { ...converted, width: image.width, height: image.height });
+          textureComparison.hidden = textureChanges.hidden = false;
+          if (!getCheckedTextureFaces().length) setCheckedTextureFaces(["z-"]);
+        } else {
+          textureComparison.hidden = textureChanges.hidden = true;
+        }
+        textureAssets.set(id, { name, data, ...(device ? { device: true } : {}) });
+        deviceMode.checked = device;
+        pendingTextureAssetId = id;
+        const thumbnail = document.getElementById("texture-thumbnail");
+        thumbnail.src = data;
+        thumbnail.style.display = "block";
+        document.getElementById("texture-asset-label").textContent = tr("texture.assetSize", { name });
+        convertTexture.hidden = device;
+      }
+
+      async function loadPendingTexture(name, source, device) {
+        const revision = ++texturePanelRevision;
+        try {
+          const image = await readTextureImage(source, device);
+          if (revision === texturePanelRevision) showPendingTexture(name, image, device);
+        } catch {
+          if (revision === texturePanelRevision) alert(tr("error.decodeImage"));
+        }
+      }
+
+      convertTexture.onclick = () => {
+        const asset = textureAssets.get(pendingTextureAssetId);
+        if (!asset) return;
+        deviceMode.checked = true;
+        return loadPendingTexture(asset.name, asset.data, true);
+      };
+      deviceMode.onchange = () => {
+        ++texturePanelRevision;
+        if (deviceMode.checked && textureAssets.get(pendingTextureAssetId)?.device !== true
+          && pendingTextureAssetId) return convertTexture.onclick();
+        if (!pendingTextureAssetId) setCheckedTextureFaces([deviceMode.checked ? "z-" : "z+"]);
+      };
+      const texturePreviewManager = createTexturePreviewManager({
+        THREE,
+        getAssetData: (e) => textureAssets.get(e)?.data,
+        isDeviceAsset: (id) => textureAssets.get(id)?.device === true,
+      });
+      function getTextureAssetsObject() {
+        return Object.fromEntries(textureAssets);
+      }
+      function registerTextureAssets(e) {
+        e && Object.entries(e).forEach(([e, t]) => textureAssets.set(e, t));
+      }
+      function getCheckedTextureFaces() {
+        return [...document.querySelectorAll('#texture-face-grid input:checked')].map((e) => e.value);
+      }
+      function setCheckedTextureFaces(e = ["z+"]) {
+        let t = new Set(e);
+        document.querySelectorAll("#texture-face-grid input").forEach((e) => (e.checked = t.has(e.value)));
+      }
+      function setTextureBindingControls(e) {
+        if (!e) return;
+        let t = textureAssets.get(e.assetId),
+          o = document.getElementById("texture-thumbnail");
+        ++texturePanelRevision;
+        textureComparison.hidden = textureChanges.hidden = true;
+        deviceMode.checked = t?.device === true;
+        convertTexture.hidden = !t || deviceMode.checked;
+        ((pendingTextureAssetId = e.assetId),
+          setCheckedTextureFaces(e.faces),
+          (document.getElementById("texture-size-x").value = e.sizeX || 1),
+          (document.getElementById("texture-size-y").value = e.sizeY || 1),
+          (document.getElementById("texture-rotation").value = e.rotation || 0),
+          (document.getElementById("texture-flip-x").checked = Boolean(e.flipX)),
+          (document.getElementById("texture-flip-y").checked = Boolean(e.flipY)),
+          (o.style.display = t ? "block" : "none"),
+          t && (o.src = t.data),
+          (document.getElementById("texture-asset-label").innerText = t
+            ? t.name || tr("texture.defaultName")
+            : tr("texture.missingAsset")));
+      }
+      function renderTextureBindingList(e) {
+        let t = document.getElementById("texture-binding-list");
+        t.replaceChildren();
+        e.forEach((e, o) => {
+          let a = document.createElement("button"),
+            r = textureAssets.get(e.assetId);
+          ((a.type = "button"),
+            (a.className = "texture-binding-item"),
+            (a.innerText = `${r?.name || tr("texture.defaultName")}: ${e.faces.map((e) => e.toUpperCase()).join(", ")}`),
+            (a.onclick = () => setTextureBindingControls(e)),
+            t.appendChild(a));
+        });
+        t.style.display = e.length ? "grid" : "none";
+      }
+      const textureBodyVisibility = document.getElementById("texture-body-visible");
+      textureBodyVisibility.onchange = () => {
+        if (!selectedObject || hasMultipleSelection() || !getTextureBindings(selectedObject.userData).length) return;
+        selectedObject.userData.textureBodyVisible = textureBodyVisibility.value === "true";
+        texturePreviewManager.refresh(selectedObject);
+        commitState();
+      };
+      function syncTexturePanel() {
+        ++texturePanelRevision;
+        textureComparison.hidden = textureChanges.hidden = convertTexture.hidden = true;
+        let e = document.getElementById("texture-preview-panel"),
+          t = selectedObject,
+          o = t ? getTextureBindings(t.userData) : [],
+          r = document.getElementById("texture-thumbnail");
+        if (!t || hasMultipleSelection() || !supportsTexturePreview(t.userData.type))
+          return ((e.style.display = "none"), void (pendingTextureAssetId = null));
+        document.getElementById("texture-body-control").hidden = !o.length;
+        textureBodyVisibility.value = String(t.userData.textureBodyVisible === true);
+        ((e.style.display = "block"),
+          renderTextureBindingList(o),
+          o.length
+            ? setTextureBindingControls(o[0])
+            : ((pendingTextureAssetId = null),
+              setCheckedTextureFaces([deviceMode.checked ? "z-" : "z+"]),
+              (document.getElementById("texture-size-x").value = 1),
+              (document.getElementById("texture-size-y").value = 1),
+              (document.getElementById("texture-rotation").value = 0),
+              (document.getElementById("texture-flip-x").checked = !1),
+              (document.getElementById("texture-flip-y").checked = !1),
+              (r.style.display = "none"),
+              (document.getElementById("texture-asset-label").innerText = tr("texture.noImage"))));
+      }
+      window.adjustTextureRotation = (e) => {
+        let t = document.getElementById("texture-rotation"),
+          o = Number(t.value) || 0;
+        ((o = ((o + e + 180) % 360 + 360) % 360 - 180), (t.value = o));
+      };
+      window.loadBuiltInTexturePattern = async () => {
+        let e = document.getElementById("texture-pattern"),
+          t = e.options[e.selectedIndex].text,
+          o = createTexturePatternDataUrl(document, e.value, {
+            foreground: document.getElementById("texture-pattern-fg").value,
+            background: document.getElementById("texture-pattern-bg").value,
+            transparentBackground: document.getElementById("texture-pattern-transparent").checked,
+          });
+        await loadPendingTexture(t, o, deviceMode.checked);
+      };
+      window.applySelectedTexturePreview = () => {
+        if (!selectedObject || !supportsTexturePreview(selectedObject.userData.type) || !pendingTextureAssetId)
+          return void alert(tr("error.selectCubeAndImage"));
+        let e = (e) => Number(document.getElementById(e).value),
+          o = getCheckedTextureFaces(),
+          t = {
+            assetId: pendingTextureAssetId,
+            faces: o,
+            sizeX: THREE.MathUtils.clamp(e("texture-size-x") || 1, 0.1, 10),
+            sizeY: THREE.MathUtils.clamp(e("texture-size-y") || 1, 0.1, 10),
+            rotation: THREE.MathUtils.clamp(e("texture-rotation") || 0, -180, 180),
+            flipX: document.getElementById("texture-flip-x").checked,
+            flipY: document.getElementById("texture-flip-y").checked,
+          };
+        if (!o.length) return void alert(tr("error.selectTextureFace"));
+        const existing = getTextureBindings(selectedObject.userData);
+        const device = textureAssets.get(t.assetId)?.device;
+        const bindings = applyTextureBinding(existing, t);
+        if (device) {
+          const problems = deviceBindingProblems("cube", bindings);
+          if (problems.length) return alert(problems.map((code) => deviceIssueText({ code })).join("\n"));
+        }
+        ((selectedObject.userData.texturePreviews = bindings),
+          delete selectedObject.userData.texturePreview,
+          texturePreviewManager.refresh(selectedObject),
+          syncTexturePanel(),
+          commitState());
+      };
+      window.removeSelectedTexturePreview = () => {
+        if (!selectedObject || !supportsTexturePreview(selectedObject.userData.type)) return;
+        let e = new Set(getCheckedTextureFaces());
+        if (!e.size) return void alert(tr("error.selectTextureFace"));
+        ((selectedObject.userData.texturePreviews = getTextureBindings(selectedObject.userData)
+            .map((t) => ({ ...t, faces: t.faces.filter((t) => !e.has(t)) }))
+            .filter((e) => e.faces.length)),
+          delete selectedObject.userData.texturePreview,
+          texturePreviewManager.refresh(selectedObject),
+          syncTexturePanel(),
+          commitState());
+      };
+      window.removeAllTexturePreviews = () => {
+        if (!selectedObject || !supportsTexturePreview(selectedObject.userData.type)) return;
+        (texturePreviewManager.remove(selectedObject),
+          (pendingTextureAssetId = null),
+          applyMaterialMode(selectedObject),
+          syncTexturePanel(),
+          commitState());
+      };
+      document.getElementById("texture-file").onchange = async (e) => {
+        let t = e.target.files[0];
+        if (!t) return;
+        const revision = ++texturePanelRevision;
+        const device = deviceMode.checked;
+        try {
+          const data = await new Promise((resolve, reject) => {
+            const reader = new FileReader();
+            reader.onload = () => resolve(reader.result);
+            reader.onerror = reject;
+            reader.readAsDataURL(t);
+          });
+          if (revision === texturePanelRevision) await loadPendingTexture(t.name, data, device);
+        } catch {
+          if (revision === texturePanelRevision) alert(tr("error.readImage"));
+        } finally {
+          e.target.value = "";
+        }
+      };
+      /* __SELECTION_TOOLS__ */
+      const selectionTools = createSelectionTools({
+        THREE,
+        selectedObjects,
+        helperGroup: selectionHelperGroup,
+        getPrimarySelection: () => selectedObject,
+      });
+      const {
+        hasMultipleSelection,
+        getBatchTargets,
+        updateSelectionHelpers,
+        updateSelectionHelperTransforms,
+      } = selectionTools;
+      function selectObject(e, t = !1) {
+        releaseGameMarker();
+        (t && e
+          ? (selectedObjects.has(e) ? selectedObjects.delete(e) : selectedObjects.add(e),
+            (selectedObject = selectedObjects.has(e)
+              ? e
+              : selectedObjects.values().next().value || null))
+          : (selectedObjects.clear(), e && selectedObjects.add(e), (selectedObject = e)),
+          (e = selectedObject),
+          updateTreeUI(),
+          updateSelectionHelpers());
+        var t = document.getElementById("editor-controls"),
+          o = document.getElementById("no-selection");
+        if (e) {
+          ((t.style.display = "block"),
+            (o.style.display = "none"),
+            (document.getElementById("obj-name").value = e.name));
+          var a = document.getElementById("row-prop-color"),
+            r = document.getElementById("scale-info");
+          if (hasMultipleSelection()) {
+            ((a.style.display = "flex"),
+              (a.querySelector("label").innerText = tr("properties.colorAll")),
+              (document.getElementById("obj-color-picker").value =
+                getBatchTargets()[0]?.userData.color || "#DDDDDD"),
+              (r.style.display = "block"),
+              (r.innerText = tr("selection.count", { count: selectedObjects.size })));
+            let t = new THREE.Box3(),
+              o = !1;
+            (getBatchTargets().forEach((e) => {
+              (t.expandByPoint(e.getWorldPosition(new THREE.Vector3())), (o = !0));
+            }),
+              o ? t.getCenter(groupProxy.position) : groupProxy.position.set(0, 0, 0),
+              groupProxy.rotation.set(0, 0, 0),
+              groupProxy.scale.set(1, 1, 1),
+              groupProxy.updateMatrixWorld(),
+              transform.attach(groupProxy),
+              proxyState.pos.copy(groupProxy.position),
+              proxyState.quat.copy(groupProxy.quaternion),
+              proxyState.scale.copy(groupProxy.scale));
+          } else if ("group" !== e.userData.type) {
+            ((a.style.display = "flex"),
+              (a.querySelector("label").innerText = tr("properties.color")),
+              (r.style.display = "none"),
+              (document.getElementById("obj-color-picker").value =
+                e.userData.color),
+              e.getWorldPosition(groupProxy.position));
+            var n = document.getElementById("globalEulerOrder").value;
+            (groupProxy.rotation.set(
+              -e.rotation.x,
+              -e.rotation.y,
+              e.rotation.z,
+              n,
+            ),
+              groupProxy.scale.copy(e.scale),
+              (groupProxy.visible = !1),
+              transform.attach(groupProxy));
+          } else {
+            ((a.style.display = "none"), (r.style.display = "block"));
+            let t = new THREE.Box3(),
+              o = !1;
+            (e.traverse((e) => {
+              e.userData.isEditorObj &&
+                "group" !== e.userData.type &&
+                (t.expandByPoint(e.getWorldPosition(new THREE.Vector3())),
+                (o = !0));
+            }),
+              o
+                ? t.getCenter(groupProxy.position)
+                : groupProxy.position.set(0, 0, 0),
+              groupProxy.rotation.set(0, 0, 0),
+              groupProxy.scale.set(1, 1, 1),
+              groupProxy.updateMatrixWorld(),
+              transform.attach(groupProxy),
+              proxyState.pos.copy(groupProxy.position),
+              proxyState.quat.copy(groupProxy.quaternion),
+              proxyState.scale.copy(groupProxy.scale));
+          }
+          (updateGizmoSnap(!0 === e.userData.snapEnabled), syncUI());
+        } else
+          ((t.style.display = "none"),
+            (o.style.display = "block"),
+            transform.detach(),
+            updateGizmoSnap((groupProxy.visible = !1)));
+        syncTexturePanel();
+        if (e && !isLoading && isMobileUi()) setMobileTab("props");
+      }
+      function selectObjects(e, t = null) {
+        let o = [...new Set(e)];
+        if (!o.length) return void selectObject(null);
+        ((t = o.includes(t) ? t : o[o.length - 1]),
+          selectedObjects.clear(),
+          o.forEach((e) => e !== t && selectedObjects.add(e)),
+          selectObject(t, !0));
+      }
+      function selectTreeRange(e, t = !1) {
+        let o = [...document.querySelectorAll("#scene-tree .tree-node")]
+            .map((e) => worldLHS.getObjectByProperty("uuid", e.id.slice(5)))
+            .filter(Boolean),
+          a = o.indexOf(selectedObject),
+          r = o.indexOf(e);
+        if (a < 0 || r < 0) return void selectObject(e, t);
+        let n = o.slice(Math.min(a, r), Math.max(a, r) + 1);
+        t && (n = [...new Set([...selectedObjects, ...n])]), selectObjects(n, e);
+      }
+      function syncUI() {
+        if (selectedObject) {
+          let e = selectedObject;
+          var t = (e, t) => {
+            var o = document.getElementById(e + "_s"),
+              e = document.getElementById(e + "_n");
+            (o && (o.value = t),
+              e &&
+                document.activeElement !== e &&
+                (e.value = e.id.startsWith("s") ? String(t) : parseFloat(t).toFixed(2)));
+          };
+          (t(
+            "px",
+            (e = "group" === selectedObject.userData.type || hasMultipleSelection() ? groupProxy : e)
+              .position.x,
+          ),
+            t("py", e.position.y),
+            t("pz", e.position.z),
+            t("rx", THREE.MathUtils.radToDeg(e.rotation.x)),
+            t("ry", THREE.MathUtils.radToDeg(e.rotation.y)),
+            t("rz", THREE.MathUtils.radToDeg(e.rotation.z)),
+            t("sx", e.scale.x),
+            t("sy", e.scale.y),
+            t("sz", e.scale.z));
+          let sizeWarningCount = 0;
+          for (const target of getBatchTargets()) {
+            texturePreviewManager.updateScale(target);
+            const invalidSize = hasOutOfRangeSize(target.scale);
+            if (invalidSize) sizeWarningCount += 1;
+            const mark = document.getElementById("tree-" + target.uuid)?.querySelector(".size-warning-mark");
+            if (mark) mark.hidden = !invalidSize;
+          }
+          const warning = document.getElementById("size-warning");
+          warning.hidden = sizeWarningCount === 0;
+          const label = sizeWarningCount > 1
+            ? tr("properties.sizeOutOfRangeMultiple", { count: sizeWarningCount })
+            : tr("properties.sizeOutOfRange");
+          if (warning.textContent !== label) warning.textContent = label;
+        }
+      }
+      function setObjectSize(object, axis, size) {
+        const type = object.userData.type;
+        if (axis === "all" || type === "sphere") {
+          object.scale.setScalar(size);
+        } else if (type === "cylinder" && axis !== "y") {
+          object.scale.x = size;
+          object.scale.z = size;
+        } else {
+          object.scale[axis] = size;
+        }
+      }
+      function getGizmoSizeAxis() {
+        const axis = transform.axis?.toLowerCase();
+        return ["x", "y", "z"].includes(axis) ? axis : "x";
+      }
+      function applySizeInput(axis, size) {
+        if (!selectedObject || !Number.isFinite(size)) return;
+        if (hasMultipleSelection() || selectedObject.userData.type === "group") {
+          if (size !== groupProxy.scale.x) {
+            const factor = groupProxy.scale.x === 0 ? 0 : size / groupProxy.scale.x;
+            const center = new THREE.Vector3(groupProxy.position.x, groupProxy.position.y, -groupProxy.position.z);
+            for (const target of getBatchTargets()) {
+              target.position.sub(center).multiplyScalar(factor).add(center);
+              target.scale.multiplyScalar(factor);
+              enforceConstraints(target);
+            }
+            groupProxy.scale.setScalar(size);
+            proxyState.scale.copy(groupProxy.scale);
+          }
+        } else {
+          setObjectSize(selectedObject, axis, size);
+          groupProxy.scale.copy(selectedObject.scale);
+        }
+        syncUI();
+      }
+      function applyUI(a = !1) {
+        if (selectedObject) {
+          const useProxy = hasMultipleSelection() || selectedObject.userData.type === "group";
+          const position = useProxy ? groupProxy.position : selectedObject.position;
+          const rotation = useProxy ? groupProxy.rotation : selectedObject.rotation;
+          const order = document.getElementById("globalEulerOrder").value;
+          const numberInput = (id, fallback) => sceneNumber(document.getElementById(id + "_n").value, fallback);
+          let n = new THREE.Vector3(
+            numberInput("px", position.x), numberInput("py", position.y), numberInput("pz", position.z),
+          );
+          const s = new THREE.Euler(
+            THREE.MathUtils.degToRad(numberInput("rx", THREE.MathUtils.radToDeg(rotation.x))),
+            THREE.MathUtils.degToRad(numberInput("ry", THREE.MathUtils.radToDeg(rotation.y))),
+            THREE.MathUtils.degToRad(numberInput("rz", THREE.MathUtils.radToDeg(rotation.z))),
+            order,
+          );
+          n.clampScalar(-100, 100);
+          if (useProxy) {
+            let t = new THREE.Vector3().subVectors(n, groupProxy.position),
+              o = [];
+            (hasMultipleSelection()
+                ? (o = getBatchTargets())
+                : selectedObject.traverse((e) => {
+                    e !== selectedObject &&
+                      e.userData.isEditorObj &&
+                      "group" !== e.userData.type &&
+                      o.push(e);
+                  }),
+              o.forEach((e) => e.position.add(t)),
+              groupProxy.position.copy(n),
+              groupProxy.rotation.copy(s),
+              (t = new THREE.Quaternion()
+                .copy(groupProxy.quaternion)
+                .multiply(proxyState.quat.clone().invert())),
+              (0.0001 < Math.abs(t.x) ||
+                0.0001 < Math.abs(t.y) ||
+                0.0001 < Math.abs(t.z) ||
+                0.0001 < Math.abs(t.w - 1)) &&
+                ((t = new THREE.Quaternion(-t.x, -t.y, t.z, t.w)),
+                (n = new THREE.Vector3(
+                  groupProxy.position.x,
+                  groupProxy.position.y,
+                  -groupProxy.position.z,
+                )),
+                o.forEach((e) => {
+                  let o = new THREE.Vector3().subVectors(e.position, n);
+                  (o.applyQuaternion(t),
+                    e.position.addVectors(n, o),
+                    e.quaternion.premultiply(t));
+                }),
+                proxyState.quat.copy(groupProxy.quaternion)));
+            o.forEach(enforceConstraints);
+          } else
+            (selectedObject.position.copy(n),
+              selectedObject.rotation.copy(s),
+              selectedObject.updateMatrixWorld(),
+              selectedObject.getWorldPosition(groupProxy.position),
+              groupProxy.rotation.set(-s.x, -s.y, s.z, order),
+              groupProxy.scale.copy(selectedObject.scale));
+          (syncUI(), a && !isLoading && commitState());
+        }
+      }
+      window.resetSelectedTransform = (e) => {
+        if (!selectedObject) return;
+        if (e === "scale") {
+          applySizeInput("all", 1);
+          commitState();
+          return;
+        }
+        let t = (e, t) => {
+          ((document.getElementById(e + "_n").value = t),
+            (document.getElementById(e + "_s").value = t));
+        };
+        ("position" === e && (t("px", 0), t("py", 0), t("pz", 0)),
+          "rotation" === e && (t("rx", 0), t("ry", 0), t("rz", 0)),
+          applyUI(!0));
+      };
+      window.focusSelected = () => {
+        if (!selectedObject) return;
+        let e = new THREE.Box3(),
+          t = new THREE.Vector3(),
+          o = new THREE.Vector3();
+        (hasMultipleSelection()
+          ? getBatchTargets().forEach((t) => e.union(new THREE.Box3().setFromObject(t)))
+          : e.setFromObject(selectedObject),
+          e.isEmpty() || (e.getCenter(t), e.getSize(o)),
+          (e = Math.max(4, o.length() * 1.5)),
+          o.copy(camera.position).sub(orbit.target),
+          0 === o.lengthSq() && o.set(1, 0.75, 1),
+          o.normalize().multiplyScalar(e),
+          orbit.target.copy(t),
+          camera.position.copy(t).add(o),
+          camera.updateProjectionMatrix(),
+          orbit.update());
+      };
+      function recenterMultiSelectionProxy() {
+        if (!hasMultipleSelection()) return;
+        let e = new THREE.Box3(),
+          t = !1;
+        (getBatchTargets().forEach((o) => {
+          (e.expandByPoint(o.getWorldPosition(new THREE.Vector3())), (t = !0));
+        }),
+          t && e.getCenter(groupProxy.position),
+          groupProxy.updateMatrixWorld(),
+          proxyState.pos.copy(groupProxy.position));
+      }
+      function getSuggestedSpawnPosition() {
+        let e = [];
+        return (
+          worldLHS.traverse((t) => {
+            t.userData.isEditorObj && "group" !== t.userData.type && e.push(t);
+          }),
+          0 === e.length
+            ? new THREE.Vector3()
+            : new THREE.Vector3(1.5 * (e.length % 4), 0, 1.5 * Math.floor(e.length / 4))
+        );
+      }
+      /* __ARRANGEMENT_TOOLS__ */
+      const arrangementTools = createArrangementTools({ constrain: enforceConstraints });
+      window.arrangeSelected = (e, t) => {
+        let o = getBatchTargets(),
+          r = o.includes(selectedObject) ? selectedObject : o[0],
+          a = "mirror" === e
+            ? arrangementTools.mirrorAcrossAnchor(o, t, r)
+            : "distribute" === e
+              ? arrangementTools.distribute(o, t)
+              : arrangementTools.align(o, t, r);
+        a
+          ? (recenterMultiSelectionProxy(), updateSelectionHelpers(), syncUI(), commitState())
+          : alert(tr("error.arrangeSelection"));
+      };
+      function isInsideObject(e, t) {
+        for (let o = e; o; o = o.parent) if (o === t) return !0;
+        return !1;
+      }
+      function getFaceSnapTargets(e) {
+        let t = new Set();
+        return (
+          getSelectedRoots(e).forEach((o) => {
+            if (isInsideObject(e, o)) return;
+            "group" === o.userData.type
+              ? o.traverse((e) => {
+                  e.userData.isEditorObj && "group" !== e.userData.type && t.add(e);
+                })
+              : t.add(o);
+          }),
+          [...t]
+        );
+      }
+      window.snapSelectedToAnchor = (e) => {
+        let t = selectedObject;
+        if (!t || selectedObjects.size < 2)
+          return void alert(tr("error.snapSelection"));
+        let o = getFaceSnapTargets(t),
+          a = new THREE.Box3().setFromObject(t);
+        if (!o.length || a.isEmpty())
+          return void alert(tr("error.snapTargets"));
+        (o.forEach((o) => {
+          let r = new THREE.Box3().setFromObject(o),
+            n = new THREE.Vector3();
+          if (r.isEmpty()) return;
+          ((n[e] = arrangementTools.faceSnapOffset(a, r, e)),
+            (r = o.getWorldPosition(new THREE.Vector3()).add(n)),
+            o.parent.worldToLocal(r),
+            o.position.copy(r),
+            enforceConstraints(o));
+        }),
+          recenterMultiSelectionProxy(),
+          updateSelectionHelpers(),
+          syncUI(),
+          commitState());
+      };
+      function getArrayTotal() {
+        let e = document.getElementById("array-count"),
+          t = Math.min(50, Math.max(2, Math.round(Number(e.value) || 2)));
+        return ((e.value = t), t);
+      }
+      function getSelectedRoots(e = null) {
+        let t = [...selectedObjects].filter((t) => t !== e);
+        return t.filter((e) => {
+          for (let o = e.parent; o; o = o.parent) if (t.includes(o)) return !1;
+          return !0;
+        });
+      }
+      function cloneEditorObject(e, t) {
+        let o = e.clone(!0);
+        return (
+          (o.name = `${e.name}_${t}`),
+          o.traverse((e) => {
+            (e.userData && (e.userData = JSON.parse(JSON.stringify(e.userData))),
+              "group" === e.userData?.type && (e.userData.collapsed = !1),
+              e.isMesh &&
+                e.material &&
+                (e.material = Array.isArray(e.material)
+                  ? e.material.map((e) => e.clone())
+                  : e.material.clone()));
+          }),
+          e.parent.add(o),
+          o
+        );
+      }
+      function selectArrayResult(e) {
+        (selectObject(null), e.forEach((e) => selectObject(e, !0)));
+      }
+      window.createLinearArray = (e) => {
+        let t = getSelectedRoots();
+        if (!t.length) return void alert(tr("error.arraySource"));
+        let o = getArrayTotal(),
+          a = Math.min(100, Math.max(0, Number(document.getElementById("array-step").value) || 0)),
+          r = [...t];
+        (arrangementTools.linearOffsets(o, a).forEach((o, a) => {
+          t.forEach((t) => {
+            let l = cloneEditorObject(t, `array_${a + 1}`);
+            ((l.position[e] += o), enforceConstraints(l), r.push(l));
+          });
+        }),
+          refreshTree(),
+          selectArrayResult(r),
+          commitState());
+      };
+      function orientCircularObject(e, t, o, a) {
+        if ("keep" === o) return;
+        let l = e.parent,
+          n = l.worldToLocal(t.clone()),
+          s = l.worldToLocal(new THREE.Vector3()),
+          i = l.worldToLocal(a.clone()).sub(s).normalize(),
+          c = e.position.clone().sub(n),
+          d = "inward" === o ? c.negate() : c;
+        ("tangent" === o && (d = new THREE.Vector3().crossVectors(i, c)),
+          d.addScaledVector(i, -d.dot(i)).normalize());
+        let u = new THREE.Vector3().crossVectors(i, d).normalize();
+        e.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(u, i, d));
+      }
+      window.createCircularArray = (e) => {
+        let t = selectedObject,
+          o = getSelectedRoots(t);
+        if (!t || !o.length)
+          return void alert(tr("error.circleSelection"));
+        let a = new THREE.Vector3(
+            "x" === e ? 1 : 0,
+            "y" === e ? 1 : 0,
+            "z" === e ? 1 : 0,
+          ),
+          r = t.getWorldPosition(new THREE.Vector3()),
+          l = getArrayTotal(),
+          n = [...o],
+          s = document.getElementById("circle-orientation").value;
+        if (
+          o.some((e) => {
+            let t = e.getWorldPosition(new THREE.Vector3()).sub(r);
+            return t.addScaledVector(a, -t.dot(a)).lengthSq() < 1e-8;
+          })
+        )
+          return void alert(tr("error.circleAxis"));
+        (o.forEach((e) => {
+          orientCircularObject(e, r, s, a);
+        }),
+          arrangementTools.circularAngles(l).forEach((l, u) => {
+          o.forEach((o) => {
+            let i = cloneEditorObject(o, `circle_${u + 1}`),
+              c = o.getWorldPosition(new THREE.Vector3()).sub(r).applyAxisAngle(a, l).add(r);
+            (i.parent.updateMatrixWorld(!0),
+              i.parent.worldToLocal(c),
+              i.position.copy(c),
+              orientCircularObject(i, r, s, a),
+              enforceConstraints(i),
+              n.push(i));
+          });
+        }),
+          refreshTree(),
+          selectArrayResult(n),
+          commitState());
+      };
+      /* __OBJECT_GEOMETRY__ */
+      const { createGeometry } = createObjectGeometryFactory({ THREE });
+      ((window.addObject = (e, t = null) => {
+        let o;
+        var a = t ? t.color : document.getElementById("creationColor").value;
+        o = createGeometry(e);
+        var l = new THREE.Mesh(o, []);
+        ((l.userData = { type: e, isEditorObj: !0, color: a }),
+          (l.userData.collisionEnabled = t?.collisionEnabled === true),
+          (l.userData.movableEnabled = t?.movableEnabled === true),
+          (l.userData.snapEnabled = !0),
+          (l.name = t ? t.name : e + "_" + ++objectCounter[e]),
+          (l.castShadow = !0),
+          (l.receiveShadow = !0),
+          t && (l.uuid = t.uuid),
+          (l.rotation.order =
+            document.getElementById("globalEulerOrder").value),
+          t
+            ? (l.position.fromArray(t.pos),
+              l.rotation.fromArray(t.rot),
+              l.scale.fromArray(t.scl),
+              (l.userData.snapEnabled =
+                void 0 === t.snapEnabled || t.snapEnabled),
+              (l.userData.textureBodyVisible = t.textureBodyVisible),
+              t.texturePreviews
+                ? (l.userData.texturePreviews = t.texturePreviews.map((e) => ({
+                    ...e,
+                    faces: [...e.faces],
+                  })))
+                : t.texturePreview &&
+                  (l.userData.texturePreview = { ...t.texturePreview }))
+            : (l.scale.set(0.8, 0.8, 0.8), l.position.copy(getSuggestedSpawnPosition())),
+          enforceConstraints(l),
+          applyMaterialMode(l),
+          worldLHS.add(l),
+          selectObject(l),
+          refreshTree(),
+          isLoading || commitState());
+      }),
+        (window.addGroup = (e = null) => {
+          var t = new THREE.Group();
+          ((t.userData = { type: "group", isEditorObj: !0 }),
+            (t.userData.snapEnabled = !0),
+            (t.name = e ? e.name : "group_" + ++objectCounter.group),
+            (t.rotation.order =
+              document.getElementById("globalEulerOrder").value),
+            e &&
+              ((t.uuid = e.uuid),
+              t.position.fromArray(e.pos),
+              t.rotation.fromArray(e.rot),
+              t.scale.fromArray(e.scl)),
+            worldLHS.add(t),
+            selectObject(t),
+            refreshTree(),
+            isLoading || commitState());
+        }));
+      window.groupSelected = () => {
+        if (!selectedObject) return;
+        let e = selectedObject,
+          t = e.parent,
+          o = new THREE.Group();
+        ((o.userData = { type: "group", isEditorObj: !0, snapEnabled: !0, collapsed: !1 }),
+          (o.name = "group_" + ++objectCounter.group),
+          (o.rotation.order = document.getElementById("globalEulerOrder").value),
+          t.updateMatrixWorld(!0),
+          t.add(o),
+          o.attach(e),
+          selectObject(o),
+          refreshTree(),
+          commitState());
+      };
+      window.ungroupSelected = () => {
+        if (!selectedObject || "group" !== selectedObject.userData.type) return;
+        let e = selectedObject,
+          t = e.parent,
+          o = [...e.children].filter((e) => e.userData.isEditorObj);
+        (e.updateMatrixWorld(!0),
+          o.forEach((e) => t.attach(e)),
+          t.remove(e),
+          selectObject(o[0] || null),
+          refreshTree(),
+          commitState());
+      };
+      function getArduinoExportReport() {
+        return getArduinoExportReportFromScene(JSON.parse(serialize()));
+      }
+      function localizeArduinoWarning(message) {
+        const invalidSuffix = ": invalid numeric value";
+        if (message.endsWith(invalidSuffix))
+          return (
+            message.slice(0, -invalidSuffix.length) +
+            ": " +
+            tr("arduino.invalidNumeric")
+          );
+        const clamped = message.match(/^(.*): value (-?\d+(?:\.\d+)?) will be clamped$/);
+        return clamped
+          ? clamped[1] +
+              ": " +
+              tr("arduino.valueClamped", { value: clamped[2] })
+          : message;
+      }
+      function renderArduinoExportSummary() {
+        let e = getArduinoExportReport(),
+          t = document.getElementById("arduino-export-summary");
+        if (!t) return;
+        let a = (e) =>
+          String(e)
+            .replace(/&/g, "&amp;")
+            .replace(/</g, "&lt;")
+            .replace(/>/g, "&gt;")
+            .replace(/"/g, "&quot;")
+            .replace(/'/g, "&#039;");
+        let o = `<strong>${tr("arduino.summary", { count: e.objectCount, bytes: e.byteCount })}</strong>`;
+        (0 < e.ignoredCount &&
+          (o += `<br><span class="warning">${tr("arduino.groupsIgnored", { count: e.ignoredCount })}</span>`),
+          0 < e.warnings.length &&
+            (o += `<br><span class="error">${e.warnings
+              .map(localizeArduinoWarning)
+              .map(a)
+              .join("<br>")}</span>`),
+          (t.innerHTML = o));
+        const objects = JSON.parse(serialize()).objects;
+        const note = document.createElement("p");
+        note.textContent = tr("arduino.textureNote");
+        t.append(note);
+        if (objects.some((object) => isArduinoObject(object) &&
+          object.textureBodyVisible !== true && getTextureBindings(object).some(
+            (binding) => textureAssets.get(binding.assetId)?.data,
+          ))) {
+          const warning = document.createElement("p");
+          warning.className = "warning";
+          warning.textContent = tr("arduino.hiddenBody");
+          t.append(warning);
+        }
+      }
+      function generateArduinoString() {
+        return generateArduinoStringFromScene(JSON.parse(serialize()));
+      }
+      /* __SCENE_SERIALIZATION__ */
+      /* __SCENE_LOADING__ */
+      const { serialize } = createSceneSerializer({
+        world: worldLHS,
+        getCamera: () => gameCameraData,
+        getTextureAssets: getTextureAssetsObject,
+        getGlobals: () => ({
+          sunDir: document.getElementById("sunDir_n").value,
+          sunHeight: document.getElementById("sunHeight_n").value,
+          euler: document.getElementById("globalEulerOrder").value,
+          renderMode: globalRenderMode,
+          floorColor: document.getElementById("floorColor").value,
+          floorVis: document.getElementById("floorVisible").checked,
+          floorAlpha: document.getElementById("floorAlpha").value,
+          gridVis: document.getElementById("showGridHelper").checked,
+          uiVis: document.getElementById("showGizmoHint").checked,
+          axisVis: document.getElementById("showAxisHelper").checked,
+          shadowVis: document.getElementById("showShadows").checked,
+          gridSize: document.getElementById("gridSizeInput").value,
+        }),
+      });
+      function showSceneLoadError(error, extra = "") {
+        const message = error instanceof SceneFileError
+          ? tr(error.key, error.params)
+          : tr("error.sceneRead");
+        alert([tr("error.loadScene", { message }), extra].filter(Boolean).join("\n"));
+      }
+
+      async function load(json, historyAssets, { resumeAutosave = false } = {}) {
+        const e = parseSceneFile(json);
+        isLoading = !0;
+        try {
+          const o = selectedObject?.uuid;
+          setGameCamera(e.camera);
+          textureAssets.clear();
+          registerTextureAssets(historyAssets ?? e.textureAssets);
+          let a = [];
+          (worldLHS.traverse((e) => {
+            e.userData.isEditorObj && a.push(e);
+          }),
+            a.forEach((e) => e.parent.remove(e)));
+          var r = e.globals;
+          ((document.getElementById("sunDir_n").value = document.getElementById(
+            "sunDir_s",
+          ).value =
+            r.sunDir),
+            (document.getElementById("sunHeight_n").value =
+              document.getElementById("sunHeight_s").value =
+                r.sunHeight),
+            (document.getElementById("globalEulerOrder").value = r.euler),
+            (groupProxy.rotation.order = r.euler),
+            (document.getElementById("globalRenderMode").value =
+              globalRenderMode =
+                r.renderMode),
+            (document.getElementById("floorColor").value = r.floorColor),
+            (document.getElementById("floorVisible").checked = r.floorVis),
+            (document.getElementById("floorAlpha").value = r.floorAlpha),
+            (document.getElementById("showGridHelper").checked = r.gridVis),
+            (document.getElementById("showGizmoHint").checked = r.uiVis),
+            (document.getElementById("showAxisHelper").checked = r.axisVis),
+            (document.getElementById("showShadows").checked =
+              void 0 === r.shadowVis || r.shadowVis),
+            (document.getElementById("gridSizeInput").value =
+              r.gridSize || "0.80"));
+          let n = new Map();
+          (e.objects.forEach((e) => {
+            "group" === e.type ? addGroup(e) : addObject(e.type, e);
+            var t =
+              worldLHS.getObjectByProperty("uuid", e.uuid) ||
+              worldLHS.children[worldLHS.children.length - 1];
+            t && ((t.uuid = e.uuid), n.set(e.uuid, t));
+          }),
+          e.objects.forEach((e) => {
+              var t;
+              if ("root" !== e.parent && ((t = n.get(e.uuid)), (e = n.get(e.parent)), t) && e && e !== t) {
+                e.updateWorldMatrix(true, false);
+                t.parent.updateWorldMatrix(true, false);
+                // Neutral editor groups share the root transform, so keep the record's exact size.
+                if (e.matrixWorld.equals(t.parent.matrixWorld)) e.add(t);
+                else e.attach(t);
+              }
+            }),
+            await Promise.all(
+              [...n.values()]
+                .filter(
+                  (e) =>
+                    e.userData.texturePreview ||
+                    e.userData.texturePreviews?.length,
+                )
+                .map((e) => texturePreviewManager.refresh(e)),
+            ),
+            (floor.visible = r.floorVis),
+            floor.material.color.set(r.floorColor),
+            (floor.material.opacity = r.floorAlpha / 100),
+            (gridHelper.visible = r.gridVis),
+            (document.getElementById("gizmo-hint").style.display = r.uiVis
+              ? "flex"
+              : "none"),
+            (axisGroup.visible = r.axisVis),
+            updateSun(),
+            refreshTree(),
+            selectObject((o && worldLHS.getObjectByProperty("uuid", o)) || null));
+        } finally {
+          isLoading = false;
+        }
+        if (resumeAutosave) autosavePaused = false;
+        if (historyAssets) autoSave();
+        else commitState();
+      }
+      async function importAsset(e, o) {
+        let assetFile;
+        try {
+          assetFile = JSON.parse(e);
+        } catch {
+          return void alert(tr("error.invalidJson"));
+        }
+        if (assetFile.objects) {
+          const textureIdMap = mergeTextureAssets(
+            textureAssets,
+            assetFile.textureAssets,
+            (sourceId, attempt) =>
+              `${sourceId}-import-${Date.now()}-${attempt}-${Math.random().toString(36).slice(2, 7)}`,
+          );
+          const texturedObjects = [];
+          const wrapper = new THREE.Group();
+          wrapper.name = o.replace(/\.[^/.]+$/, "");
+          wrapper.userData = {
+            type: "group",
+            isEditorObj: !0,
+            collapsed: !1,
+            snapEnabled: !0,
+          };
+          wrapper.rotation.order =
+            document.getElementById("globalEulerOrder").value;
+
+          const oldToNewObjects = new Map();
+          const attachments = [];
+          assetFile.objects.forEach((record) => {
+            let object;
+            if ("group" === record.type) object = new THREE.Group();
+            else {
+              const geometry = createGeometry(record.type);
+              object = new THREE.Mesh(geometry, []);
+              object.castShadow = !0;
+              object.receiveShadow = !0;
+            }
+
+            object.uuid = THREE.MathUtils.generateUUID();
+            object.name = record.name;
+            object.userData = {
+              type: record.type,
+              isEditorObj: !0,
+              color: record.color,
+              snapEnabled: void 0 === record.snapEnabled || record.snapEnabled,
+              collapsed: record.collapsed || !1,
+              collisionEnabled: record.collisionEnabled === true,
+              movableEnabled: record.movableEnabled === true,
+              textureBodyVisible: record.textureBodyVisible,
+            };
+            object.rotation.order =
+              document.getElementById("globalEulerOrder").value;
+            object.position.fromArray(record.pos);
+            object.rotation.fromArray(record.rot);
+            object.scale.fromArray(record.scl);
+            enforceConstraints(object);
+            applyMaterialMode(object);
+
+            const bindings = remapImportedTextureBindings(record, textureIdMap);
+            if (bindings.length) {
+              object.userData.texturePreviews = bindings;
+              texturedObjects.push(object);
+            }
+            oldToNewObjects.set(record.uuid, object);
+            attachments.push({ child: object, oldParentId: record.parent });
+          });
+
+          attachments.forEach(({ child, oldParentId }) => {
+            const parent =
+              "root" !== oldParentId && oldToNewObjects.get(oldParentId);
+            (parent || wrapper).add(child);
+          });
+          worldLHS.add(wrapper);
+          await Promise.all(
+            texturedObjects.map((object) => texturePreviewManager.refresh(object)),
+          );
+          selectObject(wrapper);
+          refreshTree();
+          commitState();
+        }
+      }
+      /* __HIERARCHY_TOOLS__ */
+      const { attachAtIndex, moveObjectInTree } = createHierarchyTools({
+        refreshTree,
+        commitState,
+      });
+      function refreshTree() {
+        var e = document.getElementById("scene-tree");
+        e.innerHTML = "";
+        let i = (e, r, n = 0) => {
+          e.children
+            .filter((e) => e.userData.isEditorObj)
+            .forEach((l) => {
+              let s = document.createElement("div");
+              ((s.className =
+                "tree-node " + ("group" === l.userData.type ? "is-group" : "")),
+                (s.id = "tree-" + l.uuid),
+                (s.draggable = !0),
+                (s.ondragstart = (e) => {
+                  (e.dataTransfer.setData("objId", l.uuid),
+                    e.stopPropagation());
+                }),
+                (s.ondragover = (e) => {
+                  (e.preventDefault(),
+                    e.stopPropagation(),
+                    s.classList.remove(
+                      "drag-top",
+                      "drag-bottom",
+                      "drag-inside",
+                    ));
+                  var t = s.getBoundingClientRect(),
+                    e = e.clientY - t.top,
+                    t = t.height,
+                    o = 0.75 * t;
+                  e < 0.25 * t
+                    ? s.classList.add("drag-top")
+                    : !(o < e) && "group" === l.userData.type
+                      ? s.classList.add("drag-inside")
+                      : s.classList.add("drag-bottom");
+                }),
+                (s.ondragleave = (e) => {
+                  s.classList.remove("drag-top", "drag-bottom", "drag-inside");
+                }),
+                (s.ondrop = (t) => {
+                  (t.preventDefault(),
+                    t.stopPropagation(),
+                    s.classList.remove(
+                      "drag-top",
+                      "drag-bottom",
+                      "drag-inside",
+                    ));
+                  var o = t.dataTransfer.getData("objId"),
+                    a = worldLHS.getObjectByProperty("uuid", o);
+                  if (a && a !== l) {
+                    let e = l;
+                    for (; e; ) {
+                      if (e === a) return;
+                      e = e.parent;
+                    }
+                    var r,
+                      o = s.getBoundingClientRect(),
+                      t = t.clientY - o.top,
+                      o = o.height,
+                      n = 0.75 * o;
+                    (t < 0.25 * o
+                      ? ((r = (o = l.parent).children.indexOf(l)),
+                        attachAtIndex(a, o, r))
+                      : n < t
+                        ? ((r = (o = l.parent).children.indexOf(l) + 1),
+                          attachAtIndex(a, o, r))
+                        : "group" === l.userData.type
+                          ? (l.attach(a), (l.userData.collapsed = !1))
+                          : ((t = (n = l.parent).children.indexOf(l) + 1),
+                            attachAtIndex(a, n, t)),
+                      refreshTree(),
+                      commitState());
+                  }
+                }));
+              for (let e = 0; e < n; e++)
+                s.appendChild(
+                  Object.assign(document.createElement("div"), {
+                    className: "tree-indent",
+                  }),
+                );
+              ("group" === l.userData.type
+                ? (((e = document.createElement("button")).className =
+                    "tree-toggle"),
+                  (e.innerText = l.userData.collapsed ? "▶" : "▼"),
+                  (e.title = tr(
+                    l.userData.collapsed
+                      ? "hierarchy.expand"
+                      : "hierarchy.collapse",
+                  )),
+                  (e.onclick = (e) => {
+                    (e.stopPropagation(),
+                      (l.userData.collapsed = !l.userData.collapsed),
+                      refreshTree(),
+                      commitState());
+                  }),
+                  s.appendChild(e))
+                : (((e = document.createElement("span")).style.width = "15px"),
+                  (e.style.display = "inline-block"),
+                  s.appendChild(e)),
+                "group" !== l.userData.type &&
+                  (((e = document.createElement("input")).type = "color"),
+                  (e.className = "color-dot"),
+                  (e.value = l.userData.color),
+                  (e.oninput = (e) => {
+                    ((l.userData.color = e.target.value),
+                      applyMaterialMode(l),
+                      commitState(),
+                      selectedObject === l &&
+                        (document.getElementById("obj-color-picker").value =
+                          e.target.value));
+                  }),
+                  s.appendChild(e)));
+              if (l.userData.type !== "group") {
+                const mark = document.createElement("span");
+                mark.className = "size-warning-mark";
+                mark.textContent = "⚠";
+                mark.title = tr("properties.sizeOutOfRange");
+                mark.hidden = !hasOutOfRangeSize(l.scale);
+                s.appendChild(mark);
+              }
+              var e = document.createElement("span"),
+                e =
+                  ((e.className = "tree-label"),
+                  (e.innerText = l.name),
+                  (e.title = l.name),
+                  s.appendChild(e),
+                  document.createElement("div")),
+                t =
+                  ((e.className = "tree-actions"),
+                  document.createElement("div")),
+                o =
+                  ((t.className = "reorder-group"),
+                  document.createElement("button")),
+                a =
+                  ((o.className = "reorder-btn"),
+                  (o.innerText = "▲"),
+                  (o.onclick = (e) => {
+                    (e.stopPropagation(), moveObjectInTree(l, -1));
+                  }),
+                  document.createElement("button")),
+                o =
+                  ((a.className = "reorder-btn"),
+                  (a.innerText = "▼"),
+                  (a.onclick = (e) => {
+                    (e.stopPropagation(), moveObjectInTree(l, 1));
+                  }),
+                  t.appendChild(o),
+                  t.appendChild(a),
+                  e.appendChild(t),
+                  document.createElement("button")),
+                a =
+                  ((o.className =
+                    "tree-btn " + (l.userData.snapEnabled ? "active" : "")),
+                  (o.innerText = "#"),
+                  (o.title = tr(
+                    l.userData.snapEnabled
+                      ? "hierarchy.snapOn"
+                      : "hierarchy.snapOff",
+                  )),
+                  (o.onclick = (e) => {
+                    (e.stopPropagation(),
+                      (l.userData.snapEnabled = !l.userData.snapEnabled),
+                      selectedObject === l &&
+                        updateGizmoSnap(l.userData.snapEnabled),
+                      refreshTree(),
+                      commitState());
+                  }),
+                  document.createElement("button"));
+              ((a.className = "tree-btn " + (l.visible ? "" : "dimmed")),
+                (a.innerText = tr(l.visible ? "common.on" : "common.off")),
+                (a.title = tr(l.visible ? "hierarchy.visible" : "hierarchy.hidden")),
+                (a.onclick = (e) => {
+                  (e.stopPropagation(),
+                    (l.visible = !l.visible),
+                    refreshTree(),
+                    commitState());
+                }),
+                e.appendChild(o),
+                e.appendChild(a),
+                s.appendChild(e),
+                (s.onclick = (e) => {
+                  (e.stopPropagation(),
+                    e.shiftKey
+                      ? selectTreeRange(l, e.ctrlKey || e.metaKey)
+                      : selectObject(l, e.ctrlKey || e.metaKey));
+                }),
+                r.appendChild(s),
+                l.userData.collapsed || i(l, r, n + 1));
+            });
+        };
+        (i(worldLHS, e),
+          (e.ondragover = (e) => e.preventDefault()),
+          (e.ondrop = (e) => {
+            e.preventDefault();
+            ((e = e.dataTransfer.getData("objId")),
+              (e = worldLHS.getObjectByProperty("uuid", e)));
+            e &&
+              e.parent !== worldLHS &&
+              (worldLHS.attach(e), refreshTree(), commitState());
+          }),
+          updateTreeUI());
+      }
+      function updateTreeUI() {
+        var e;
+        (document
+          .querySelectorAll(".tree-node")
+          .forEach((e) => e.classList.remove("selected", "active-primary")),
+          selectedObjects.forEach((t) => {
+            (e = document.getElementById("tree-" + t.uuid)) && e.classList.add("selected");
+          }),
+          selectedObject &&
+            ((e = document.getElementById("tree-" + selectedObject.uuid)),
+            e && e.classList.add("active-primary")),
+          syncVisibilityToggle());
+      }
+      function updateSun() {
+        var e = THREE.MathUtils.degToRad(
+            sceneNumber(document.getElementById("sunDir_n").value, Number(document.getElementById("sunDir_s").value)),
+          ),
+          t = THREE.MathUtils.degToRad(
+            sceneNumber(document.getElementById("sunHeight_n").value, Number(document.getElementById("sunHeight_s").value)),
+          ),
+          t =
+            (sunLight.position.set(
+              30 * Math.cos(t) * Math.sin(e),
+              30 * Math.sin(t),
+              30 * Math.cos(t) * Math.cos(e),
+            ),
+            document.getElementById("showShadows").checked);
+        ((sunLight.castShadow = t),
+          (renderer.shadowMap.enabled = t),
+          worldLHS.traverse((e) => {
+            e.material && (e.material.needsUpdate = !0);
+          }));
+      }
+      window.downloadTextureExport = async () => {
+        const button = document.getElementById("btn-save-textures");
+        button.disabled = true;
+        try {
+          const snapshot = JSON.parse(serialize({ includeTextureAssets: true }));
+          const entries = await createTextureArchiveEntries(snapshot, async (data) => {
+            if (data.startsWith(DEVICE_PNG_PREFIX)) {
+              return Uint8Array.from(atob(data.slice(DEVICE_PNG_PREFIX.length)), (byte) => byte.charCodeAt(0));
+            }
+            const image = new Image();
+            image.src = data;
+            await image.decode();
+            const canvas = document.createElement("canvas");
+            canvas.width = image.naturalWidth;
+            canvas.height = image.naturalHeight;
+            canvas.getContext("2d").drawImage(image, 0, 0);
+            const blob = await new Promise((resolve) => canvas.toBlob(resolve, "image/png"));
+            if (!blob) throw new Error("PNG encoding failed");
+            return new Uint8Array(await blob.arrayBuffer());
+          });
+          if (!entries) return alert(tr("report.noTextures"));
+          const blob = new Blob([zipSync(entries, { level: 0 })], { type: "application/zip" });
+          const url = URL.createObjectURL(blob);
+          const link = document.createElement("a");
+          link.href = url;
+          link.download = "gbg-textures.zip";
+          link.click();
+          setTimeout(() => URL.revokeObjectURL(url), 1000);
+        } catch {
+          alert(tr("error.exportTextures"));
+        } finally {
+          button.disabled = false;
+        }
+      };
+
+      /* __KEYBOARD_SHORTCUTS__ */
+      ((window.copyArduinoToClipboard = async () => {
+        var e = generateArduinoString();
+        try {
+          if (navigator.clipboard && window.isSecureContext)
+            await navigator.clipboard.writeText(e);
+          else {
+            let t = document.createElement("textarea");
+            ((t.value = e),
+              (t.style.position = "fixed"),
+              (t.style.opacity = "0"),
+              document.body.appendChild(t),
+              t.select());
+            if (!document.execCommand("copy")) throw new Error("Copy was blocked");
+            document.body.removeChild(t);
+          }
+          {
+            let t = document.getElementById("btn-copy-arduino");
+            if (t) {
+              let e = t.innerText;
+              ((t.innerText = "✅ " + tr("clipboard.copied")),
+                (t.style.borderColor = "#0f8"),
+                (t.style.color = "#0f8"),
+                setTimeout(() => {
+                  ((t.innerText = e),
+                    (t.style.borderColor = ""),
+                    (t.style.color = ""));
+                }, 2e3));
+            }
+          }
+        } catch (t) {
+          alert(tr("error.copyArduino", { message: t.message }));
+        }
+      }),
+        (window.downloadArduinoExport = () => {
+          let e = new Blob([generateArduinoString()], { type: "text/plain" }),
+            t = URL.createObjectURL(e),
+            o = document.createElement("a");
+          ((o.href = t),
+            (o.download = "gbg-arduino-data.txt"),
+            o.click(),
+            URL.revokeObjectURL(t));
+        }),
+        (window.autoSave = () => {
+          isLoading || autosavePaused ||
+            localStorage.setItem(
+              sceneStorageKey,
+              serialize({ includeTextureAssets: !0 }),
+            );
+        }),
+        (window.saveToFile = async () => {
+          var e = serialize({ includeTextureAssets: !0 }),
+            e = new Blob([e], { type: "application/json" });
+          if (window.showSaveFilePicker)
+            try {
+              var t = await (
+                await window.showSaveFilePicker({
+                  suggestedName: "scene.json",
+                  types: [
+                    {
+                      description: "JSON Scene File",
+                      accept: { "application/json": [".json"] },
+                    },
+                  ],
+                })
+              ).createWritable();
+              return (await t.write(e), void (await t.close()));
+            } catch (e) {
+              if ("AbortError" === e.name) return;
+            }
+          let o = prompt(tr("save.filenamePrompt"), "scene");
+          null !== o &&
+            (o.toLowerCase().endsWith(".json") || (o += ".json"),
+            (t = URL.createObjectURL(e)),
+            ((e = document.createElement("a")).href = t),
+            (e.download = o),
+            e.click(),
+            URL.revokeObjectURL(t));
+        }),
+        (document.getElementById("assetIn").onchange = (e) => {
+          let t = e.target.files[0];
+          t &&
+            (((e = new FileReader()).onload = async (e) => {
+              try {
+                await importAsset(e.target.result, t.name);
+              } catch (e) {
+                alert(tr("error.importAsset", { message: e.message }));
+              } finally {
+                document.getElementById("assetIn").value = "";
+              }
+            }),
+            e.readAsText(t));
+        }),
+        (document.getElementById("fileIn").onchange = async ({ target }) => {
+          const file = target.files[0];
+          target.value = "";
+          if (!file) return;
+          try {
+            await load(await file.text(), undefined, { resumeAutosave: true });
+          } catch (error) {
+            showSceneLoadError(error);
+          }
+        }),
+        (window.toggleBottomBar = () => {
+          var e = document.getElementById("bottom-bar"),
+            t = document.getElementById("collapse-btn");
+          let o = document.getElementById("canvas-container");
+          (e.classList.toggle("collapsed"),
+            t.classList.toggle("collapsed"),
+            (t.innerText = e.classList.contains("collapsed") ? "▲" : "▼"),
+            setTimeout(() => {
+              updateViewportCamera();
+            }, 310));
+        }),
+        ["sunDir", "sunHeight"].forEach((e) => {
+          let t = document.getElementById(e + "_s"),
+            o = document.getElementById(e + "_n");
+          ((t.oninput = () => {
+            ((o.value = t.value), updateSun());
+          }),
+            (t.onchange = commitState),
+            (o.oninput = () => {
+              if (Number.isFinite(o.valueAsNumber)) {
+              t.value = o.value;
+              updateSun();
+            }
+            }),
+            (o.onchange = () => {
+              if (!Number.isFinite(o.valueAsNumber)) o.value = t.value;
+              updateSun();
+              commitState();
+            }));
+        }),
+        (document.getElementById("globalEulerOrder").onchange = (e) => {
+          let t = e.target.value;
+          (worldLHS.traverse((e) => {
+            e.userData.isEditorObj && (e.rotation.order = t);
+          }),
+            (groupProxy.rotation.order = t),
+            commitState());
+        }),
+        (document.getElementById("globalRenderMode").onchange = (e) => {
+          ((globalRenderMode = e.target.value),
+            worldLHS.traverse((e) => {
+              e.userData.isEditorObj && applyMaterialMode(e);
+            }),
+            commitState());
+        }),
+        (document.getElementById("showGizmoHint").onchange = (e) => {
+          ((document.getElementById("gizmo-hint").style.display = e.target
+            .checked
+            ? "flex"
+            : "none"),
+            commitState(),
+            (document.getElementById("cam-info").style.display = e.target
+              .checked
+              ? "flex"
+              : "none"),
+            commitState(),
+            (document.getElementById("app-credits").style.display = e.target
+              .checked
+              ? "flex"
+              : "none"),
+            commitState());
+        }),
+        (document.getElementById("showGridHelper").onchange = (e) => {
+          ((gridHelper.visible = e.target.checked), commitState());
+        }),
+        (document.getElementById("gridSizeInput").onchange = ({ target }) => {
+          target.value = normalizeSceneGlobals({ gridSize: target.value }).gridSize;
+          commitState();
+        }),
+        (document.getElementById("showAxisHelper").onchange = (e) => {
+          ((axisGroup.visible = e.target.checked), commitState());
+        }),
+        (document.getElementById("floorVisible").onchange = (e) => {
+          ((floor.visible = e.target.checked), commitState());
+        }),
+        (document.getElementById("floorColor").onchange = (e) => {
+          (floor.material.color.set(e.target.value), commitState());
+        }),
+        (document.getElementById("floorAlpha").oninput = (e) => {
+          floor.material.opacity = e.target.value / 100;
+        }),
+        (document.getElementById("floorAlpha").onchange = (e) => {
+          commitState();
+        }),
+        (document.getElementById("showShadows").onchange = (e) => {
+          (updateSun(), commitState());
+        }),
+        (document.getElementById("obj-name").onchange = (e) => {
+          selectedObject &&
+            ((selectedObject.name = e.target.value),
+            refreshTree(),
+            commitState());
+        }),
+        (document.getElementById("obj-color-picker").onchange = (e) => {
+          selectedObject &&
+            ((hasMultipleSelection() ? getBatchTargets() : [selectedObject]).forEach((t) => {
+              ((t.userData.color = e.target.value), applyMaterialMode(t));
+            }),
+            refreshTree(),
+            commitState());
+        }),
+        (keyboardHandler = createKeyboardShortcuts({
+          isTyping: () => {
+            const active = document.activeElement;
+            return active && (active.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(active.tagName));
+          },
+          hasSelection: () => Boolean(selectedObject),
+          undo: () => window.undo(),
+          redo: () => window.redo(),
+          duplicate: () => window.duplicateSelected(),
+          remove: () => window.deleteSelected(),
+          setToolMode: (mode) => {
+            if (activeGameMarker) return;
+            transform.setMode(mode);
+            updateToolHintStyle(mode);
+          },
+          focus: () => window.focusSelected(),
+        }).handleKeyDown,
+        window.addEventListener("keydown", keyboardHandler)),
+        ["x", "y", "z"].forEach((axis) => {
+          const slider = document.getElementById("s" + axis + "_s");
+          const field = document.getElementById("s" + axis + "_n");
+          slider.oninput = () => applySizeInput(axis, slider.valueAsNumber);
+          slider.onchange = () => commitState();
+          field.oninput = () => {
+            if (selectedObject && !hasMultipleSelection() && selectedObject.userData.type !== "group") {
+              applySizeInput(axis, field.valueAsNumber);
+            }
+          };
+          field.onchange = () => {
+            if (!Number.isFinite(field.valueAsNumber)) return;
+            applySizeInput(axis, field.valueAsNumber);
+            commitState();
+          };
+          field.onblur = () => syncUI();
+        }),
+        ["px", "py", "pz", "rx", "ry", "rz"].forEach((e) => {
+          let t = document.getElementById(e + "_s"),
+            o = document.getElementById(e + "_n");
+          ((t.oninput = () => {
+            ((o.value = t.value), applyUI(!1));
+          }),
+            (t.onchange = () => {
+              commitState();
+            }),
+            (o.oninput = () => {
+              ((t.value = o.value),
+                "" !== o.value && "-" !== o.value && applyUI(!1));
+            }),
+            (o.onchange = () => {
+              (applyUI(!0), (o.value = t.value));
+            }));
+        }),
+        (window.duplicateSelected = () => {
+          if (selectedObject) {
+            let t = selectedObject.clone(!0);
+            ("group" === t.userData.type
+              ? (t.position.set(0, 0, 0),
+                t.rotation.set(0, 0, 0),
+                t.scale.set(1, 1, 1),
+                t.traverse((e) => {
+                  (e.parent, t);
+                }))
+              : (t.position.x += 2),
+              (t.name += "_copy"),
+              t.traverse((e) => {
+                if (e.userData?.isTexturePreview) return;
+                ((e.uuid = THREE.MathUtils.generateUUID()),
+                  e.userData
+                    ? (e.userData = JSON.parse(JSON.stringify(e.userData)))
+                    : (e.userData = {}),
+                  (!e.isMesh && "Group" !== e.type) ||
+                    ((e.userData.isEditorObj = !0),
+                    e.userData.type ||
+                      (e.isMesh
+                        ? e.geometry.type.includes("Box")
+                          ? (e.userData.type = "cube")
+                          : e.geometry.type.includes("Cylinder")
+                            ? (e.userData.type = "cylinder")
+                            : (e.userData.type = "sphere")
+                        : (e.userData.type = "group")),
+                    "group" !== e.userData.type) ||
+                    (e.userData.collapsed = !1),
+                  e.isMesh && ((e.castShadow = !0), (e.receiveShadow = !0)));
+              }),
+              selectedObject.parent.add(t),
+              (t.userData.texturePreview || t.userData.texturePreviews?.length) &&
+                texturePreviewManager.refresh(t),
+              selectObject(t),
+              refreshTree(),
+              commitState());
+          }
+        }));
+      let mMoved = !(window.deleteSelected = () => {
+          if (!selectedObject) return;
+          let e = [...selectedObjects],
+            t = e.some((e) => "group" === e.userData.type && 0 < e.children.length),
+            o = 1 === e.length
+              ? tr("confirm.deleteOne", { name: selectedObject.name })
+              : tr("confirm.deleteMany", { count: e.length });
+          (t && (o += tr("confirm.deleteGroupContents")),
+            confirm(o) &&
+              (e.forEach((e) => e.parent && e.parent.remove(e)),
+            selectObject(null),
+              refreshTree(),
+              commitState()));
+        }),
+        mDown = new THREE.Vector2();
+      let marqueeStart = new THREE.Vector2(),
+        marqueeCandidate = !1,
+        marqueeActive = !1,
+        selectionMarquee = document.getElementById("selection-marquee");
+      function getViewportRaycaster(e) {
+        let t = renderer.domElement.getBoundingClientRect(),
+          o = new THREE.Vector2(
+            ((e.clientX - t.left) / t.width) * 2 - 1,
+            (-(e.clientY - t.top) / t.height) * 2 + 1,
+          ),
+          a = new THREE.Raycaster();
+        a.setFromCamera(o, camera);
+        return a;
+      }
+      function getViewportHit(event) {
+        const { pos, target } = gameCameraRig.markers;
+        const hits = getViewportRaycaster(event).intersectObjects(
+          [pos, target, ...worldLHS.children], true,
+        );
+        for (const hit of hits) {
+          for (let object = hit.object; object; object = object.parent) {
+            if (object === pos) return { marker: "pos" };
+            if (object === target) return { marker: "target" };
+            if (object.userData.isEditorObj) return { object };
+          }
+        }
+        return null;
+      }
+      function updateSelectionMarquee(e) {
+        let t = Math.min(marqueeStart.x, e.clientX),
+          o = Math.min(marqueeStart.y, e.clientY),
+          a = Math.abs(e.clientX - marqueeStart.x),
+          r = Math.abs(e.clientY - marqueeStart.y),
+          n = container.getBoundingClientRect();
+        ((selectionMarquee.style.display = "block"),
+          (selectionMarquee.style.left = t - n.left + "px"),
+          (selectionMarquee.style.top = o - n.top + "px"),
+          (selectionMarquee.style.width = a + "px"),
+          (selectionMarquee.style.height = r + "px"));
+      }
+      function getMarqueeTargets(e) {
+        let t = renderer.domElement.getBoundingClientRect(),
+          o = Math.min(marqueeStart.x, e.clientX),
+          a = Math.max(marqueeStart.x, e.clientX),
+          r = Math.min(marqueeStart.y, e.clientY),
+          n = Math.max(marqueeStart.y, e.clientY),
+          l = [];
+        return (
+          worldLHS.traverse((e) => {
+            if (!e.userData.isEditorObj || "group" === e.userData.type || !e.visible) return;
+            let s = e.getWorldPosition(new THREE.Vector3()).project(camera),
+              i = t.left + ((s.x + 1) / 2) * t.width,
+              c = t.top + ((1 - s.y) / 2) * t.height;
+            -1 <= s.z && s.z <= 1 && o <= i && i <= a && r <= c && c <= n && l.push(e);
+          }),
+          l
+        );
+      }
+      function applyMarqueeSelection(e) {
+        let t = getMarqueeTargets(e),
+          o = new Set(e.shiftKey || e.ctrlKey || e.metaKey ? selectedObjects : []);
+        (e.ctrlKey || e.metaKey
+          ? t.forEach((e) => (o.has(e) ? o.delete(e) : o.add(e)))
+          : t.forEach((e) => o.add(e)),
+          o.size ? selectObjects([...o], t[t.length - 1]) : selectObject(null));
+      }
+      function renderGamePreview() {
+        const image = gamePreviewImage.getBoundingClientRect();
+        const canvas = renderer.domElement.getBoundingClientRect();
+        const width = Math.floor(image.width);
+        const height = Math.floor(image.height);
+        if (width < 1 || height < 1 || image.bottom > canvas.bottom) return;
+        const x = Math.round(image.left - canvas.left);
+        const y = Math.round(canvas.bottom - image.bottom);
+        // Hide editor guides for the preview pass and reuse the main view's shadow maps.
+        const editorGuides = [gameCameraRig.guides, transform, gridHelper, axisGroup, selectionHelperGroup];
+        const visibility = editorGuides.map((guide) => guide.visible);
+        const updateShadows = renderer.shadowMap.autoUpdate;
+        editorGuides.forEach((guide) => { guide.visible = false; });
+        renderer.shadowMap.autoUpdate = false;
+        renderer.setViewport(x, y, width, height);
+        renderer.setScissor(x, y, width, height);
+        renderer.setScissorTest(true);
+        try {
+          renderer.render(scene, gameCameraRig.camera);
+        } finally {
+          renderer.setScissorTest(false);
+          renderer.setViewport(0, 0, canvas.width, canvas.height);
+          renderer.shadowMap.autoUpdate = updateShadows;
+          editorGuides.forEach((guide, index) => { guide.visible = visibility[index]; });
+        }
+      }
+      function animate() {
+        (requestAnimationFrame(animate),
+          orbit.update(),
+          updateSelectionHelperTransforms(),
+          (document.getElementById("cX").innerText =
+            camera.position.x.toFixed(1)),
+          (document.getElementById("cY").innerText =
+            camera.position.y.toFixed(1)),
+          (document.getElementById("cZ").innerText = (-camera.position
+            .z).toFixed(1)),
+          renderer.render(scene, camera),
+          renderGamePreview());
+      }
+      let gizmoPointerDown = false;
+      (renderer.domElement.addEventListener("pointerdown", (e) => {
+        (0 !== e.button ||
+          ((mMoved = !1),
+          mDown.set(e.clientX, e.clientY),
+          marqueeStart.copy(mDown),
+          (gizmoPointerDown = transform.dragging),
+          (marqueeCandidate = !gizmoPointerDown && !getViewportHit(e)),
+          (marqueeActive = !1)));
+        }),
+        renderer.domElement.addEventListener("pointermove", (e) => {
+          if (!(1 & e.buttons)) return;
+          5 < Math.max(Math.abs(e.clientX - mDown.x), Math.abs(e.clientY - mDown.y)) &&
+            ((mMoved = !0),
+            marqueeCandidate &&
+              !transform.dragging &&
+              ((marqueeActive = !0), updateSelectionMarquee(e)));
+        }),
+        renderer.domElement.addEventListener("pointerup", (t) => {
+          if (0 !== t.button) return;
+          marqueeCandidate = !1;
+          if (gizmoPointerDown) {
+            gizmoPointerDown = false;
+            return;
+          }
+          if (marqueeActive)
+            return (
+              ((selectionMarquee.style.display = "none"), (marqueeActive = !1)),
+              void applyMarqueeSelection(t)
+            );
+          if (!mMoved && !transform.dragging) {
+            const hit = getViewportHit(t);
+            if (hit?.marker) {
+              selectGameMarker(hit.marker);
+              return;
+            }
+            let e = hit?.object,
+              o = t.shiftKey || t.ctrlKey || t.metaKey;
+            e ? selectObject(e, o) : o || selectObject(null);
+          }
+        }),
+        renderer.domElement.addEventListener("pointercancel", () => {
+          gizmoPointerDown = false;
+          ((selectionMarquee.style.display = "none"),
+            (marqueeActive = !1),
+            (marqueeCandidate = !1));
+        }),
+        (renderer.domElement.oncontextmenu = (e) => e.preventDefault()),
+        window.addEventListener("keydown", (e) => {
+          var t, o;
+          "Escape" === e.key &&
+            ((t = document.getElementById("detail-modal")),
+            (o = document.getElementById("props-modal")),
+            t && "flex" === t.style.display
+              ? (closeDetail(), e.stopPropagation())
+              : o &&
+                "flex" === o.style.display &&
+                ((o.style.display = "none"), e.stopPropagation()));
+        }),
+        (window.onload = async () => {
+          groupProxy.rotation.order =
+            document.getElementById("globalEulerOrder").value;
+          const source = localStorage.getItem(sceneStorageKey);
+          if (source) {
+            try {
+              await load(source);
+            } catch (error) {
+              autosavePaused = true;
+              showSceneLoadError(error, tr("error.autosavePaused"));
+              updateSun();
+              commitState();
+            }
+          } else {
+            updateSun();
+            commitState();
+          }
+          animate();
+          updateToolHintStyle("translate");
+        }));
+    </script>
+  </body>
+</html>

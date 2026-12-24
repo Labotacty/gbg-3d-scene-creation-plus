@@ -1,0 +1,13 @@
+{
+  "description": "v3 compatibility fixture: one red cube",
+  "objects": [
+    {
+      "type": "cube",
+      "color": "#ff0000",
+      "scl": [1, 2, 0.5],
+      "pos": [-1, 0, 3],
+      "rot": [0, 1.5707963267948966, -3.141592653589793]
+    }
+  ],
+  "expectedArduinoStream": "0,2,0,128,0,1,0,0,0,64,0,255,128,0,0,0,0,1,128,0,0,0,0,45,0,0,166,0,0"
+}

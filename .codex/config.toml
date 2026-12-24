@@ -1,0 +1,3 @@
+[mcp_servers.gbg-scene]
+command = "node"
+args = ["mcp/gbg-scene-server.mjs"]

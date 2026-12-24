@@ -1,0 +1,129 @@
+{
+  "globals": {
+    "sunDir": "45",
+    "sunHeight": "45",
+    "euler": "ZYX",
+    "renderMode": "colors",
+    "floorColor": "#ffffff",
+    "floorVis": true,
+    "floorAlpha": "100",
+    "gridVis": true,
+    "uiVis": true,
+    "axisVis": true,
+    "shadowVis": true,
+    "gridSize": "0.80"
+  },
+  "objects": [
+    {
+      "uuid": "base",
+      "parent": "root",
+      "name": "Foundation",
+      "type": "cube",
+      "color": "#dddddd",
+      "pos": [
+        0,
+        0.25,
+        0
+      ],
+      "scl": [
+        4,
+        0.5,
+        4
+      ],
+      "rot": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "uuid": "tower",
+      "parent": "root",
+      "name": "Tower",
+      "type": "cylinder",
+      "color": "#0000ff",
+      "pos": [
+        0,
+        1.75,
+        0
+      ],
+      "scl": [
+        2.5,
+        2.5,
+        2.5
+      ],
+      "rot": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "uuid": "dome",
+      "parent": "root",
+      "name": "Dome",
+      "type": "sphere",
+      "color": "#ff8800",
+      "pos": [
+        0,
+        3,
+        0
+      ],
+      "scl": [
+        2.7,
+        1.6,
+        2.7
+      ],
+      "rot": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "uuid": "door",
+      "parent": "root",
+      "name": "Door",
+      "type": "cube",
+      "color": "#000000",
+      "pos": [
+        0,
+        1,
+        -1.2
+      ],
+      "scl": [
+        0.75,
+        1,
+        0.3
+      ],
+      "rot": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "uuid": "path",
+      "parent": "root",
+      "name": "Path",
+      "type": "cube",
+      "color": "#8b4513",
+      "pos": [
+        0,
+        0.08,
+        -3
+      ],
+      "scl": [
+        1,
+        0.16,
+        3
+      ],
+      "rot": [
+        0,
+        0,
+        0
+      ]
+    }
+  ],
+  "textureAssets": {}
+}

@@ -1,0 +1,119 @@
+{
+  "globals": {
+    "sunDir": "45",
+    "sunHeight": "45",
+    "euler": "ZYX",
+    "renderMode": "colors",
+    "floorColor": "#ffffff",
+    "floorVis": true,
+    "floorAlpha": "100",
+    "gridVis": true,
+    "uiVis": true,
+    "axisVis": true,
+    "shadowVis": true,
+    "gridSize": "0.80"
+  },
+  "objects": [
+    {
+      "uuid": "plinth",
+      "parent": "root",
+      "name": "Plinth",
+      "type": "cube",
+      "color": "#008000",
+      "pos": [
+        0,
+        0.2,
+        0
+      ],
+      "scl": [
+        4,
+        0.4,
+        2
+      ],
+      "rot": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "uuid": "trail-marker-1",
+      "parent": "root",
+      "name": "Trail marker 1",
+      "type": "cube",
+      "color": "#dddddd",
+      "pos": [
+        -1,
+        1,
+        0
+      ],
+      "scl": [
+        1,
+        1,
+        0.4
+      ],
+      "rot": [
+        0,
+        0,
+        0
+      ],
+      "textureBodyVisible": true,
+      "texturePreviews": [
+        {
+          "assetId": "cross",
+          "faces": [
+            "z-"
+          ],
+          "sizeX": 1,
+          "sizeY": 1,
+          "rotation": 0,
+          "flipX": false,
+          "flipY": false
+        }
+      ]
+    },
+    {
+      "uuid": "trail-marker-2",
+      "parent": "root",
+      "name": "Trail marker 2",
+      "type": "cube",
+      "color": "#dddddd",
+      "pos": [
+        1,
+        1,
+        0
+      ],
+      "scl": [
+        1,
+        1,
+        0.4
+      ],
+      "rot": [
+        0,
+        0,
+        0
+      ],
+      "textureBodyVisible": false,
+      "texturePreviews": [
+        {
+          "assetId": "cross",
+          "faces": [
+            "z+"
+          ],
+          "sizeX": 1,
+          "sizeY": 1,
+          "rotation": 45,
+          "flipX": false,
+          "flipY": false
+        }
+      ]
+    }
+  ],
+  "textureAssets": {
+    "cross": {
+      "name": "cross.png",
+      "data": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAYAAACqaXHeAAAAhUlEQVR4nO3YwQnAMAwEQfffdJIejFgFRvj+yzx9zvA937vZdN/4AQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAIsAbgP/PgB1QD0AdUA9AHVAPQB1QD0AdUA9AHVAPQB1QD0A2/8bxgOnDwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAANgD8ALBqPLEFQ56vwAAAABJRU5ErkJggg==",
+      "device": true
+    }
+  }
+}
