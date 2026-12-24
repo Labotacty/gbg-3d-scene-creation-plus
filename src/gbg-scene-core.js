@@ -1,3 +1,4 @@
+import { getShapeSizeWarning } from "./scene-constraints.js";
 import { validateSceneStructure } from "./scene-loading.js";
 import { getArduinoExportReportFromScene } from "./arduino-format.js";
 import { applyTextureBinding, getTextureBindings, supportsTexturePreview } from "./texture-preview.js";
@@ -258,6 +259,9 @@ export function validateGbgScene(scene) {
     objectNodons += 1;
     if (object.pos.some((value) => Math.abs(value) > GBG_POSITION_LIMIT)) errors.push(`${object.name}: position is outside -100..100`);
     if (object.scl.some((value) => value < GBG_SCALE_MIN || value > GBG_SCALE_LIMIT)) errors.push(`${object.name}: dimensions are outside 0.1..10 m`);
+    const [x, y, z] = object.scl;
+    const shapeWarning = getShapeSizeWarning(object.type, { x, y, z });
+    if (shapeWarning) warnings.push(`${object.name}: ${translateMessage("en", shapeWarning)}`);
     for (const binding of getTextureBindings(object)) {
       if (!Object.hasOwn(scene.textureAssets ?? {}, binding.assetId)) {
         errors.push(`${object.name}: missing texture ${binding.assetId}`);
