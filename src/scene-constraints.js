@@ -4,6 +4,12 @@ export function hasOutOfRangeSize({ x, y, z }) {
   );
 }
 
+export function getShapeSizeWarning(type, { x, y, z }) {
+  if (type === "sphere" && (x !== y || x !== z)) return "size.sphereAxes";
+  if (type === "cylinder" && x !== z) return "size.cylinderAxes";
+  return null;
+}
+
 /** はじプロの位置制約。サイズは警告表示のみ。 */
 export function createSceneConstraints({ THREE }) {
   function enforceConstraints(object) {

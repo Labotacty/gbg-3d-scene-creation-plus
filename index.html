@@ -5616,6 +5616,9 @@ const TRANSLATIONS = Object.freeze({
     "report.color": "色",
     "report.scale": "サイズ",
     "report.sizeOutOfRange": "範囲外の大きさ {count} 個",
+    "report.shapeSizeWarnings": "軸の寸法がそろっていないモノ {count} 個",
+    "size.sphereAxes": "球の寸法は X・Y・Z がすべて同じである必要があります。",
+    "size.cylinderAxes": "円柱の寸法は X と Z が同じである必要があります。",
     "properties.sizeOutOfRange": "⚠ サイズ範囲外（各辺 0.1〜10 m）",
     "properties.sizeOutOfRangeMultiple": "⚠ 選択内の範囲外の大きさ {count} 個（各辺 0.1〜10 m）",
     "report.position": "位置",
@@ -5903,6 +5906,9 @@ const TRANSLATIONS = Object.freeze({
     "report.color": "Color",
     "report.scale": "Scale",
     "report.sizeOutOfRange": "Objects outside the size range: {count}",
+    "report.shapeSizeWarnings": "Objects with unequal required axes: {count}",
+    "size.sphereAxes": "Sphere dimensions must match on all three axes (X, Y, Z).",
+    "size.cylinderAxes": "Cylinder dimensions must match on the X and Z axes.",
     "properties.sizeOutOfRange": "⚠ Size outside range (0.1–10 m per axis)",
     "properties.sizeOutOfRangeMultiple": "⚠ {count} selected objects outside the size range (0.1–10 m per axis)",
     "report.position": "Position",
@@ -6805,6 +6811,12 @@ function settleOrbitAfterCameraSnap(orbit) {
   );
 }
 
+function getShapeSizeWarning(type, { x, y, z }) {
+  if (type === "sphere" && (x !== y || x !== z)) return "size.sphereAxes";
+  if (type === "cylinder" && x !== z) return "size.cylinderAxes";
+  return null;
+}
+
 /** はじプロの位置制約。サイズは警告表示のみ。 */
 function createSceneConstraints({ THREE }) {
   function enforceConstraints(object) {
@@ -6849,6 +6861,7 @@ function createSceneConstraints({ THREE }) {
           t = document.getElementById("modal-content");
         currentReportList = [];
         let sizeWarningCount = 0;
+        let shapeWarningCount = 0;
         let d = `<table class="prop-table"><thead><tr>
 	<th style="width:20%">${tr("report.name")}</th>
 	<th style="width:8%">${tr("report.type")}</th>
@@ -6862,6 +6875,8 @@ function createSceneConstraints({ THREE }) {
             currentReportList.push(e);
             const sizeWarning = hasOutOfRangeSize(e.scale);
             if (sizeWarning) sizeWarningCount += 1;
+            const shapeWarning = getShapeSizeWarning(e.userData.type, e.scale);
+            if (shapeWarning) shapeWarningCount += 1;
             var t = e.userData.color || "#ffffff";
             let a = (e) => e.toFixed(4);
             var o = THREE.MathUtils.radToDeg(e.rotation.x),
@@ -6878,7 +6893,7 @@ function createSceneConstraints({ THREE }) {
 			<td title="${s}" style="color:white; font-weight:bold;">${i}</td>
 			<td style="color:#888;">${tr("object.type." + e.userData.type)}</td>
 			<td><span class="color-swatch" style="background:${t}"></span></td>
-			<td title="${e.scale.toArray().join(", ")}">${sizeWarning ? '<span class="size-warning-mark">⚠</span> ' : ""}${l(e.scale.x, e.scale.y, e.scale.z)}</td>
+			<td title="${e.scale.toArray().join(", ")}">${sizeWarning ? '<span class="size-warning-mark">⚠</span> ' : ""}${l(e.scale.x, e.scale.y, e.scale.z)}${shapeWarning ? `<div class="size-warning-message">⚠ ${tr(shapeWarning)}</div>` : ""}</td>
 			<td>${l(e.position.x, e.position.y, e.position.z)}</td>
 			<td>${l(o, r, n)}</td>
 		</tr>`;
@@ -6908,7 +6923,8 @@ function createSceneConstraints({ THREE }) {
 		</button>
 	</div>
 `),
-          (t.innerHTML = `<p class="size-warning-report ${sizeWarningCount ? 'size-warning-message' : ''}">${tr("report.sizeOutOfRange", { count: sizeWarningCount })}</p>` + d),
+          (t.innerHTML = `<p class="size-warning-report ${sizeWarningCount ? 'size-warning-message' : ''}">${tr("report.sizeOutOfRange", { count: sizeWarningCount })}</p>` +
+            (shapeWarningCount ? `<p class="size-warning-report size-warning-message">${tr("report.shapeSizeWarnings", { count: shapeWarningCount })}</p>` : "") + d),
           renderArduinoExportSummary(),
           (e.style.display = "flex"));
       }),
