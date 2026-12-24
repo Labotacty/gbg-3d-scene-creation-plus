@@ -2,7 +2,7 @@
 
 [日本語](README.md)
 
-This is an unofficial modification by Labotacty of **GBG 3D Scene Creation** by Borri-es. Plus 1.0.0 opens offline and exports texture PNGs with a placement table in a ZIP archive.
+This is an unofficial modification by Labotacty of Borri-es' GBG 3D Scene Creation. Plus 1.0.0 opens offline and exports texture PNGs with a placement table in a ZIP archive.
 
 This is an unofficial tool with no affiliation with Nintendo.
 
@@ -14,17 +14,13 @@ This is an unofficial tool with no affiliation with Nintendo.
 
 [Little Observatory](examples/little-observatory.json) combines boxes, a cylinder, and a sphere. [Trail Markers](examples/trail-markers.json) uses one drawing on two different faces with different rotations and hides one object's body.
 
-## Transfer to Switch with AG3D
+## Importing with Arduino or other tools
 
-1. Open **View Report** and select **Copy 29-byte Arduino Format** at the bottom.
-2. Paste the data into `Scenery Data Space` in the AG3D script, then upload the script to the Arduino.
-3. Connect the Arduino to the Switch and open the programming screen in Game Builder Garage. Short the start pin specified in the AG3D instructions to GND to begin the transfer.
+Use **View Report** to copy or save the 29-byte Arduino format. This is the same format used by AG3D, an Arduino script. [Format specification and example output](docs/arduino-format.md)
 
-[AG3D instructions thread](https://discord.com/channels/851450528944357437/1173229856599834804/1465693451063398668) · [Original GBG 3D Scene Creation announcement](https://discord.com/channels/851450528944357437/1464643498153349404/1466123050759229726)
+Import tools are not included. Please build your own.
 
-You must join the Discord server to open these links.
-
-Each 29-byte record carries shape, color, size, position, and rotation. The records omit images, placement settings, body visibility, and groups. A hidden body still has a shape and color in the stream and may appear as a colored object after import. Adjust its body visibility in the game as needed.
+Nintendo does not authorize controlling the Switch with a microcontroller or similar device. Do so at your own risk.
 
 ## Apply textures manually
 

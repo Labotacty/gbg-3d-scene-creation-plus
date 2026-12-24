@@ -2,7 +2,7 @@
 
 [English](README.en.md)
 
-Borri-es の **GBG 3D Scene Creation** を元にした、Labotacty による非公式の改造版です。Plus 1.0.0 では、エディターをオフラインで起動でき、テクスチャの PNG と貼り付け表を ZIP で保存できます。
+Borri-es の GBG 3D Scene Creation を元にした、Labotacty による非公式の改造版です。Plus 1.0.0 では、エディターをオフラインで起動でき、テクスチャの PNG と貼り付け表を ZIP で保存できます。
 
 任天堂とは無関係の非公式ツールです。
 
@@ -14,17 +14,13 @@ Borri-es の **GBG 3D Scene Creation** を元にした、Labotacty による非�
 
 [小さな天文台](examples/little-observatory.json) は直方体・円柱・球を組み合わせた見本です。[道しるべ](examples/trail-markers.json) は同じ絵を異なる面と角度に貼り、片方の本体を隠しています。
 
-## AG3D で Switch に入力する
+## Arduino などで取り込みたい人へ
 
-1. エディターの **一覧レポート（View Report）** を開き、いちばん下の **Arduino用29バイト形式をコピー（Copy 29-byte Arduino Format）**を選びます。
-2. コピーしたデータを AG3D スクリプトの `Scenery Data Space` に貼り付け、Arduino に書き込みます。
-3. Arduino を Switch につなぎ、ゲームのプログラム画面を開きます。AG3D の案内で指定された開始ピンを GND に短絡して、入力を開始します。
+**一覧レポート**から Arduino 用29バイト形式のデータをコピー・保存できます。この形式は Arduino 用スクリプト AG3D と同じ形式です。 [形式の仕様と出力例](docs/arduino-format.ja.md)
 
-[AG3D の案内スレッド](https://discord.com/channels/851450528944357437/1173229856599834804/1465693451063398668) · [元の GBG 3D Scene Creation の公開投稿](https://discord.com/channels/851450528944357437/1464643498153349404/1466123050759229726)
+取り込みの道具は同梱していません。各自で作ってください。
 
-リンクを開くには、該当の Discord サーバーへの参加が必要です。
-
-29バイト形式には形、色、大きさ、位置、回転が入ります。画像、貼り付け設定、本体の表示設定、グループは含まれません。本体を隠したモノも形と色が入るため、取り込み後に色つきのモノとして表示される場合があります。必要に応じてゲーム側で本体の表示を設定してください。
+マイコンなどで Switch を操作するのは任天堂が認めた使い方ではありません。自己責任で行ってください。
 
 ## テクスチャを貼る
 
