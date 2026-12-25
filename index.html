@@ -5627,7 +5627,7 @@ const TRANSLATIONS = Object.freeze({
     "report.copyArduino": "Arduino用29バイト形式をコピー",
     "arduinodon.copy": "ArduiNodon 用の命令をコピー",
     "arduinodon.save": "ArduiNodon 用の命令を保存",
-    "arduinodon.count": "ArduiNodon Importer v1.2 の対象 モノ {count} 個、テクスチャ {textures} 個",
+    "arduinodon.count": "ArduiNodon Importer v1.2 の対象 モノ {count} 個、テクスチャ {textures} 個（合計上限 {limit} 個）",
     "arduinodon.preparing": "ArduiNodon の命令を準備中…",
     "arduinodon.visibility": "「モノ本体: 見えない」のモノは、「見える」をオフにして取り込みます。",
     "arduinodon.textureRead": "テクスチャ「{name}」の画像を読み込めません。",
@@ -5930,7 +5930,7 @@ const TRANSLATIONS = Object.freeze({
     "report.copyArduino": "Copy 29-byte Arduino Format",
     "arduinodon.copy": "Copy ArduiNodon Commands",
     "arduinodon.save": "Save ArduiNodon Commands",
-    "arduinodon.count": "ArduiNodon Importer v1.2: {count} objects and {textures} textures",
+    "arduinodon.count": "ArduiNodon Importer v1.2: {count} objects and {textures} textures ({limit} total slots)",
     "arduinodon.preparing": "Preparing ArduiNodon commands…",
     "arduinodon.visibility": "Objects with a hidden body are imported with Visible turned off.",
     "arduinodon.textureRead": "Could not read texture image {name}.",
@@ -7795,6 +7795,9 @@ function deviceBindingProblems(type, bindings) {
 }
       const ARDUINODON_COLUMNS = 19;
 const ARDUINODON_ROWS = 11;
+// ArduiNodon UI v1.6 permanently reserves (17,0) and (18,0).
+const RESERVED_TOP_ROW_CELLS = 2;
+const ARDUINODON_GRID_LIMIT = ARDUINODON_COLUMNS * ARDUINODON_ROWS - RESERVED_TOP_ROW_CELLS;
 const GAME_NODON_LIMIT = 512;
 const MAX_TEXTURE_CONNECTIONS = 8;
 const MAX_TEXTURE_NODONS = 128;
@@ -7831,7 +7834,9 @@ function dominantImporterColor(pixels) {
 }
 
 function importerGridCell(index) {
-  return [index % ARDUINODON_COLUMNS, Math.floor(index / ARDUINODON_COLUMNS)];
+  const topRowCapacity = ARDUINODON_COLUMNS - RESERVED_TOP_ROW_CELLS;
+  const offset = index < topRowCapacity ? index : index + RESERVED_TOP_ROW_CELLS;
+  return [offset % ARDUINODON_COLUMNS, Math.floor(offset / ARDUINODON_COLUMNS)];
 }
 
 function planImporterTextures(objects, getTextureAsset, issues) {
@@ -7887,9 +7892,8 @@ async function createArduinodonExport({ THREE, world, objects, getTextureAsset =
   if (total > GAME_NODON_LIMIT) {
     issues.push({ key: "arduinodon.gameLimit", count: total, limit: GAME_NODON_LIMIT });
   }
-  const gridLimit = ARDUINODON_COLUMNS * ARDUINODON_ROWS;
-  if (total > gridLimit) {
-    issues.push({ key: "arduinodon.gridLimit", count: total, limit: gridLimit });
+  if (total > ARDUINODON_GRID_LIMIT) {
+    issues.push({ key: "arduinodon.gridLimit", count: total, limit: ARDUINODON_GRID_LIMIT });
   }
   if (issues.length) return { objectCount, textureCount, issues, commands: "" };
 
@@ -9124,7 +9128,7 @@ function createObjectGeometryFactory({ THREE }) {
           readTexturePixels: async asset => (await readTextureImage(asset.data, asset.device)).pixels,
         });
         if (!summary.isConnected) return;
-        summary.textContent = tr("arduinodon.count", { count: objectCount, textures: textureCount });
+        summary.textContent = tr("arduinodon.count", { count: objectCount, textures: textureCount, limit: ARDUINODON_GRID_LIMIT });
         const visibilityNote = document.createElement("div");
         visibilityNote.textContent = tr("arduinodon.visibility");
         summary.append(visibilityNote);

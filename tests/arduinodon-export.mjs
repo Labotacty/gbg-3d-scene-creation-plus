@@ -94,21 +94,21 @@ test("groups flatten to world transforms, excluding the editor's Z mirror", asyn
 });
 
 test("precise rotations near 90 degrees and the Importer grid boundary", async () => {
-  const scene = { globals: { euler: "ZYX" }, objects: Array.from({ length: 209 }, (_, i) => ({
+  const scene = { globals: { euler: "ZYX" }, objects: Array.from({ length: 207 }, (_, i) => ({
     uuid: String(i), name: String(i), type: "cube",
     pos: [0.25, -0.01, 0], rot: [0, THREE.MathUtils.degToRad(89.99), 0], scl: [1, 1, 1],
   })) };
   const result = await createArduinodonExport(sceneGraph(scene));
   const lines = result.commands.split("\n");
-  assert.equal(lines.length, 418);
-  assert.equal(lines[228], "editObject(0,1,1,1,1,0,89.99,0,0.25,-0.01,0);");
+  assert.equal(lines.length, 414);
+  assert.equal(lines[224], "editObject(0,1,1,1,1,0,89.99,0,0.25,-0.01,0);");
   assert.equal(lines.at(-1), "editObject(18,10,1,1,1,0,89.99,0,0.25,-0.01,0);");
 
   const extra = { ...scene.objects[0], uuid: "extra" };
   scene.objects.push(extra);
   const overflow = await createArduinodonExport(sceneGraph(scene));
   assert.equal(overflow.commands, "");
-  assert.deepEqual(overflow.issues, [{ key: "arduinodon.gridLimit", count: 210, limit: 209 }]);
+  assert.deepEqual(overflow.issues, [{ key: "arduinodon.gridLimit", count: 208, limit: 207 }]);
 
   const gameOverflow = await createArduinodonExport({ objects: Array(513).fill({ userData: {} }) });
   assert.equal(gameOverflow.commands, "");
@@ -154,8 +154,42 @@ test("identical drawings and faces share one texture per eight objects", async (
   ]);
 
   const crowded = await createArduinodonExport({
-    ...inputs, objects: [...inputs.objects, ...Array(197).fill({ userData: {} })],
+    ...inputs, objects: [...inputs.objects, ...Array(195).fill({ userData: {} })],
   });
-  assert.deepEqual(crowded.issues, [{ key: "arduinodon.gridLimit", count: 210, limit: 209 }]);
+  assert.deepEqual(crowded.issues, [{ key: "arduinodon.gridLimit", count: 208, limit: 207 }]);
   assert.equal(crowded.commands, "");
+});
+
+test("objects, textures, connections, and edits skip the two reserved top-row cells", async () => {
+  const scene = {
+    globals: { euler: "ZYX" },
+    textureAssets: { image: { data: "drawing" } },
+    objects: Array.from({ length: 18 }, (_, i) => ({
+      uuid: String(i), name: String(i), type: "cube",
+      pos: [i, 1, 0], rot: [0, 0, 0], scl: [1, 1, 1],
+      texturePreviews: i === 17 ? [{ assetId: "image", faces: ["z+"] }] : [],
+    })),
+  };
+  const inputs = sceneGraph(scene);
+  inputs.readTexturePixels = () => Uint8Array.of(255, 0, 0, 255);
+  const result = await createArduinodonExport(inputs);
+  assert.deepEqual(result.issues, []);
+  const lines = result.commands.split("\n");
+  assert.equal(lines.length, 39);
+  assert.deepEqual(lines.slice(16, 20), [
+    "createObjectNodon(16,0,0,1,1,0,0,0,0,0,0,0,0);",
+    "createObjectNodon(0,1,0,1,1,0,0,0,0,0,0,0,0);",
+    "createTextureNodon(1,1,0,0,2,4,3);",
+    "createObjectConnection(1,1,0,1);",
+  ]);
+  assert.deepEqual(lines.slice(-2), [
+    "editObject(0,1,1,1,1,0,0,0,17,1,0);",
+    "editObject(1,1,0,0,0,0,0,0,17,1,0);",
+  ]);
+  for (const line of lines) {
+    const command = line.slice(0, line.indexOf("("));
+    const values = args(line, command);
+    const cells = command === "createObjectConnection" ? [values.slice(0, 2), values.slice(2, 4)] : [values.slice(0, 2)];
+    for (const [x, y] of cells) assert.ok(y !== 0 || x < 17, line);
+  }
 });
