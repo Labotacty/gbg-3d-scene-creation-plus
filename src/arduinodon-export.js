@@ -1,8 +1,77 @@
 import { closestColorCode, getArduinoShapeCode } from "./arduino-format.js";
+import { convertDevicePixels, DEVICE_TEXTURE_PALETTE } from "./device-textures.js";
+import { getTextureBindings } from "./texture-preview.js";
 
 export const ARDUINODON_COLUMNS = 19;
 export const ARDUINODON_ROWS = 11;
 const GAME_NODON_LIMIT = 512;
+const MAX_TEXTURE_CONNECTIONS = 8;
+const MAX_TEXTURE_NODONS = 128;
+const FACE_BITS = { "-": 1, "+": 2, "-center": 4 };
+const colorIds = new Map(DEVICE_TEXTURE_PALETTE.map(({ id, color }) =>
+  [Number.parseInt(color.slice(1), 16), id],
+));
+
+function dominantImporterColor(pixels) {
+  const counts = new Map();
+  for (let i = 0; i < pixels.length; i += 4) {
+    if (pixels[i + 3] === 0) continue;
+    const rgb = (pixels[i] << 16) | (pixels[i + 1] << 8) | pixels[i + 2];
+    counts.set(rgb, (counts.get(rgb) ?? 0) + 1);
+  }
+  if (!counts.size) return [13, 3];
+
+  let dominant = 0;
+  let highest = 0;
+  for (const [rgb, count] of counts) {
+    if (count > highest) {
+      dominant = rgb;
+      highest = count;
+    }
+  }
+  const { pixels: [r, g, b] } = convertDevicePixels(Uint8ClampedArray.of(
+    dominant >> 16, (dominant >> 8) & 255, dominant & 255, 255,
+  ));
+  const id = colorIds.get((r << 16) | (g << 8) | b);
+  const row = Math.floor(id / 15);
+  const column = id % 15;
+  const group = column < 3 ? 0 : Math.floor(row / 3) * 4 + Math.floor(column / 3);
+  return [group, (row % 3) * 3 + column % 3];
+}
+
+function importerGridCell(index) {
+  return [index % ARDUINODON_COLUMNS, Math.floor(index / ARDUINODON_COLUMNS)];
+}
+
+function planImporterTextures(objects, getTextureAsset, issues) {
+  const textures = [];
+  const drawings = new Map();
+  for (const [index, object] of objects.entries()) {
+    for (const { assetId, faces } of getTextureBindings(object.userData)) {
+      const asset = getTextureAsset(assetId);
+      if (!asset?.data) {
+        issues.push({ key: "arduinodon.textureRead", name: asset?.name ?? assetId });
+        continue;
+      }
+      const masks = { x: 0, y: 0, z: 0 };
+      for (const face of faces) masks[face[0]] |= FACE_BITS[face.slice(1)];
+      const faceBits = [masks.x, masks.y, masks.z];
+      const key = faceBits.join(",");
+      if (!drawings.has(asset.data)) drawings.set(asset.data, new Map());
+      const batches = drawings.get(asset.data);
+      const previous = batches.get(key);
+      if (previous?.targets.includes(index)) continue;
+      if (!previous || previous.targets.length === MAX_TEXTURE_CONNECTIONS) {
+        const texture = { asset, faceBits, targets: [index] };
+        batches.set(key, texture);
+        textures.push(texture);
+      } else {
+        previous.targets.push(index);
+      }
+    }
+  }
+  return textures;
+}
 
 function formatImporterNumber(value) {
   const magnitude = Math.abs(value);
@@ -14,18 +83,24 @@ function formatImporterNumber(value) {
 }
 
 /** Emit calls for the standalone ArduiNodon Importer v1.2. */
-export function createArduinodonExport({ THREE, world, objects }) {
+export async function createArduinodonExport({ THREE, world, objects, getTextureAsset = () => undefined, readTexturePixels }) {
   const objectCount = objects.length;
   const issues = [];
   if (!objectCount) issues.push({ key: "arduinodon.empty" });
-  if (objectCount > GAME_NODON_LIMIT) {
-    issues.push({ key: "arduinodon.gameLimit", count: objectCount, limit: GAME_NODON_LIMIT });
+  const textures = planImporterTextures(objects, getTextureAsset, issues);
+  const textureCount = textures.length;
+  const total = objectCount + textureCount;
+  if (textureCount > MAX_TEXTURE_NODONS) {
+    issues.push({ key: "arduinodon.textureLimit", count: textureCount, limit: MAX_TEXTURE_NODONS });
+  }
+  if (total > GAME_NODON_LIMIT) {
+    issues.push({ key: "arduinodon.gameLimit", count: total, limit: GAME_NODON_LIMIT });
   }
   const gridLimit = ARDUINODON_COLUMNS * ARDUINODON_ROWS;
-  if (objectCount > gridLimit) {
-    issues.push({ key: "arduinodon.gridLimit", count: objectCount, limit: gridLimit });
+  if (total > gridLimit) {
+    issues.push({ key: "arduinodon.gridLimit", count: total, limit: gridLimit });
   }
-  if (issues.length) return { objectCount, issues, commands: "" };
+  if (issues.length) return { objectCount, textureCount, issues, commands: "" };
 
   world.updateWorldMatrix(true, true);
   // The scene root mirrors Z for the editor display. Undo it before reading GBG coordinates.
@@ -36,7 +111,10 @@ export function createArduinodonExport({ THREE, world, objects }) {
   const rotation = new THREE.Quaternion();
   const size = new THREE.Vector3();
   const rotationMatrix = new THREE.Matrix4();
-  const commands = [];
+  const creates = [];
+  const connections = [];
+  const edits = [];
+  const locations = [];
 
   objects.forEach((object, index) => {
     matrix.multiplyMatrices(fromWorld, object.matrixWorld);
@@ -70,15 +148,39 @@ export function createArduinodonExport({ THREE, world, objects }) {
       ? [Math.atan2(m[6], m[10]), Math.atan2(-m[2], cosY), Math.atan2(m[1], m[0])]
       : [0, Math.atan2(-m[2], cosY), Math.atan2(-m[4], m[5])];
     const degrees = angles.map(THREE.MathUtils.radToDeg);
-    const gridX = index % ARDUINODON_COLUMNS;
-    const gridY = Math.floor(index / ARDUINODON_COLUMNS);
+    const [gridX, gridY] = importerGridCell(index);
+    locations[index] = location;
     const shape = getArduinoShapeCode(type);
     const color = closestColorCode(object.userData.color ?? "#ffffff");
     // Visible and solid, with movement and all four break/breakable masks off.
-    commands.push(`createObjectNodon(${gridX},${gridY},${shape},1,1,0,0,0,0,0,0,0,${color});`);
+    creates.push(`createObjectNodon(${gridX},${gridY},${shape},1,1,0,0,0,0,0,0,0,${color});`);
     const values = [...dimensions, ...degrees, ...location].map(formatImporterNumber);
-    commands.push(`editObject(${[gridX, gridY, ...values].join(",")});`);
+    edits.push(`editObject(${[gridX, gridY, ...values].join(",")});`);
   });
 
-  return { objectCount, issues, commands: issues.length ? "" : commands.join("\n") };
+  if (!issues.length) {
+    const colors = new Map();
+    for (const [index, { asset, faceBits, targets }] of textures.entries()) {
+      if (!colors.has(asset.data)) {
+        try {
+          colors.set(asset.data, dominantImporterColor(await readTexturePixels(asset)));
+        } catch {
+          issues.push({ key: "arduinodon.textureRead", name: asset.name ?? "" });
+          colors.set(asset.data, null);
+        }
+      }
+      const color = colors.get(asset.data);
+      if (!color) continue;
+      const cell = importerGridCell(objectCount + index);
+      creates.push(`createTextureNodon(${[...cell, ...faceBits, ...color].join(",")});`);
+      for (const target of targets) {
+        // The Importer tracks repeated outgoing calls by the first (texture) cell.
+        connections.push(`createObjectConnection(${[...cell, ...importerGridCell(target)].join(",")});`);
+      }
+      const location = locations[targets[0]].map(formatImporterNumber);
+      edits.push(`editObject(${[...cell, 0, 0, 0, 0, 0, 0, ...location].join(",")});`);
+    }
+  }
+
+  return { objectCount, textureCount, issues, commands: issues.length ? "" : [...creates, ...connections, ...edits].join("\n") };
 }
