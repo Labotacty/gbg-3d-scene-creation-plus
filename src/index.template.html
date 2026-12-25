@@ -802,6 +802,7 @@
           refreshLocalizedEditorUi();
         });
       /* __ARDUINO_FORMAT__ */
+      /* __ARDUINODON_EXPORT__ */
       let scene = new THREE.Scene(),
         container = document.getElementById("canvas-container"),
         camera = new THREE.PerspectiveCamera(
@@ -1378,6 +1379,9 @@
             "</tbody></table>" +
             `
 	<div style="padding: 15px; border-top: 1px solid #333; text-align: right; background: #1a1a1a;">
+		<div id="arduinodon-export-summary" class="export-summary" role="status"></div>
+		<button type="button" id="btn-copy-arduinodon" onclick="copyArduinodonExport()">${tr("arduinodon.copy")}</button>
+		<button type="button" id="btn-save-arduinodon" onclick="downloadArduinodonExport()">${tr("arduinodon.save")}</button>
 		<div id="arduino-export-summary" class="export-summary"></div>
 		<button type="button" id="btn-save-textures" onclick="downloadTextureExport()">
 			${tr("report.saveTextures")}
@@ -1395,6 +1399,7 @@
           (t.innerHTML = `<p class="size-warning-report ${sizeWarningCount ? 'size-warning-message' : ''}">${tr("report.sizeOutOfRange", { count: sizeWarningCount })}</p>` +
             (shapeWarningCount ? `<p class="size-warning-report size-warning-message">${tr("report.shapeSizeWarnings", { count: shapeWarningCount })}</p>` : "") + d),
           renderArduinoExportSummary(),
+          renderArduinodonExportSummary(),
           (e.style.display = "flex"));
       }),
         (window.openDetail = (t) => {
@@ -2452,6 +2457,22 @@
           t.append(warning);
         }
       }
+      function getArduinodonExport() {
+        return createArduinodonExport({ THREE, world: worldLHS, objects: currentReportList });
+      }
+      function renderArduinodonExportSummary() {
+        const { objectCount, issues, commands } = getArduinodonExport();
+        const summary = document.getElementById("arduinodon-export-summary");
+        summary.textContent = tr("arduinodon.count", { count: objectCount });
+        for (const { key, ...params } of issues) {
+          const warning = document.createElement("div");
+          warning.className = "warning";
+          warning.textContent = tr(key, params);
+          summary.append(warning);
+        }
+        document.getElementById("btn-copy-arduinodon").disabled = !commands;
+        document.getElementById("btn-save-arduinodon").disabled = !commands;
+      }
       function generateArduinoString() {
         return generateArduinoStringFromScene(JSON.parse(serialize()));
       }
@@ -2920,8 +2941,7 @@
       };
 
       /* __KEYBOARD_SHORTCUTS__ */
-      ((window.copyArduinoToClipboard = async () => {
-        var e = generateArduinoString();
+      async function copyExportText(e, buttonId) {
         try {
           if (navigator.clipboard && window.isSecureContext)
             await navigator.clipboard.writeText(e);
@@ -2936,7 +2956,7 @@
             document.body.removeChild(t);
           }
           {
-            let t = document.getElementById("btn-copy-arduino");
+            let t = document.getElementById(buttonId);
             if (t) {
               let e = t.innerText;
               ((t.innerText = "✅ " + tr("clipboard.copied")),
@@ -2952,17 +2972,26 @@
         } catch (t) {
           alert(tr("error.copyArduino", { message: t.message }));
         }
-      }),
-        (window.downloadArduinoExport = () => {
-          let e = new Blob([generateArduinoString()], { type: "text/plain" }),
-            t = URL.createObjectURL(e),
-            o = document.createElement("a");
-          ((o.href = t),
-            (o.download = "gbg-arduino-data.txt"),
-            o.click(),
-            URL.revokeObjectURL(t));
-        }),
-        (window.autoSave = () => {
+      }
+      function downloadExportText(text, fileName) {
+        const url = URL.createObjectURL(new Blob([text], { type: "text/plain" }));
+        const link = document.createElement("a");
+        link.href = url;
+        link.download = fileName;
+        link.click();
+        URL.revokeObjectURL(url);
+      }
+      window.copyArduinoToClipboard = () => copyExportText(generateArduinoString(), "btn-copy-arduino");
+      window.downloadArduinoExport = () => downloadExportText(generateArduinoString(), "gbg-arduino-data.txt");
+      window.copyArduinodonExport = () => {
+        const { commands } = getArduinodonExport();
+        if (commands) return copyExportText(commands, "btn-copy-arduinodon");
+      };
+      window.downloadArduinodonExport = () => {
+        const { commands } = getArduinodonExport();
+        if (commands) downloadExportText(commands, "gbg-arduinodon-commands.txt");
+      };
+      ((window.autoSave = () => {
           isLoading || autosavePaused ||
             localStorage.setItem(
               sceneStorageKey,
