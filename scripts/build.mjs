@@ -23,7 +23,7 @@ const gameCameraFile = "src/game-camera.js";
 let template = await readFile(templateFile, "utf8");
 const styles = await readFile(stylesFile, "utf8");
 function embedModule(source) {
-  return source.replace(/^import .* from "\.\/scene-loading\.js";\r?\n/gm, "").replace(/^export /gm, "").trim();
+  return source.replace(/^import .* from "\.\/(?:scene-loading|arduino-format)\.js";\r?\n/gm, "").replace(/^export /gm, "").trim();
 }
 
 const localizationModule = await readFile(localizationFile, "utf8");
@@ -62,6 +62,7 @@ const embeddedModules = {
   "/* __APP_STYLES__ */": styles,
   "/* __LOCALIZATION__ */": embedModule(localizationModule),
   "/* __ARDUINO_FORMAT__ */": embeddedArduinoFormat,
+  "/* __ARDUINODON_EXPORT__ */": embedModule(await readFile("src/arduinodon-export.js", "utf8")),
   "/* __SELECTION_TOOLS__ */": embedModule(selectionToolsModule),
   "/* __SCENE_CONSTRAINTS__ */": embedModule(sceneConstraintsModule),
   "/* __SCENE_LOADING__ */": embedModule(await readFile("src/scene-loading.js", "utf8")),

@@ -16,9 +16,15 @@ This is an unofficial tool with no affiliation with Nintendo.
 
 ## Importing with Arduino or other tools
 
-Use **View Report** to copy or save the 29-byte Arduino format. This is the same format used by AG3D, an Arduino script. [Format specification and example output](docs/arduino-format.md)
+The simplest option is [ArduiNodon Importer v1.2](https://github.com/zertolurian/gbg-arduinodon) by Zert. The Importer is distributed separately.
 
-Import tools are not included. Please build your own.
+1. Open **View Report** and choose **Copy ArduiNodon Commands**. You can also save the commands to a file.
+2. Open the Importer in the Arduino IDE and replace the sample in `NODON CODE SPACE` with the copied commands. Install HID-Project as directed by the Importer and upload the sketch to a board with native USB mouse emulation, such as the Arduino Leonardo. The Arduino UNO is unsupported.
+3. Connect the Arduino to the Switch and prepare an empty area on the Game Builder Garage programming screen. Adjust the Importer's `codeX` and `codeYorZ` if needed. Start the import using the configured button or No Button Mode.
+
+Objects are created with Movable, Destructible, and Destructive turned off. The Importer locks objects during setup. Unlock them in the game before editing them later. Grouped objects are exported with their world position, rotation, and size. Textures and camera settings are excluded. The 19-column by 11-row workspace holds up to 209 objects per run. The game limit is 512 Nodon including existing ones. Board capacity may require smaller batches.
+
+The [29-byte Arduino format](docs/arduino-format.md) is the same format used by AG3D, an Arduino script that is not publicly distributed.
 
 Nintendo does not authorize controlling the Switch with a microcontroller or similar device. Do so at your own risk.
 

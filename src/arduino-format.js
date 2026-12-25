@@ -38,7 +38,7 @@ function colorDistance(first, second) {
   return a && b ? Math.hypot(a.r - b.r, a.g - b.g, a.b - b.b) : Infinity;
 }
 
-function closestColorCode(hex) {
+export function closestColorCode(hex) {
   let closest = colorPalette[0];
   let distance = Infinity;
   for (const color of colorPalette) {
@@ -46,6 +46,10 @@ function closestColorCode(hex) {
     if (candidateDistance < distance) [closest, distance] = [color, candidateDistance];
   }
   return closest.code;
+}
+
+export function getArduinoShapeCode(type) {
+  return shapeCodes[type];
 }
 
 export function isArduinoObject(object) {
@@ -87,7 +91,7 @@ export function generateArduinoStringFromScene(scene) {
   return scene.objects
     .filter(isArduinoObject)
     .flatMap((object) => [
-      shapeCodes[object.type],
+      getArduinoShapeCode(object.type),
       closestColorCode(object.color ?? "#ffffff"),
       ...object.scl.flatMap(floatToThreeBytes),
       ...object.pos.flatMap(floatToThreeBytes),

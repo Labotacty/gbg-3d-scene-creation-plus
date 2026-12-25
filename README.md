@@ -16,9 +16,15 @@ Borri-es の GBG 3D Scene Creation を元にした、Labotacty による非公�
 
 ## Arduino などで取り込みたい人へ
 
-**一覧レポート**から Arduino 用29バイト形式のデータをコピー・保存できます。この形式は Arduino 用スクリプト AG3D と同じ形式です。 [形式の仕様と出力例](docs/arduino-format.ja.md)
+手軽な方法は、Zert さん作の [ArduiNodon Importer v1.2](https://github.com/zertolurian/gbg-arduinodon) を使うことです。Importer 本体は同梱していません。
 
-取り込みの道具は同梱していません。各自で作ってください。
+1. エディターの **一覧レポート** で **ArduiNodon 用の命令をコピー** を選びます。ファイルに保存することもできます。
+2. Arduino IDE で Importer を開き、`NODON CODE SPACE` 内のサンプルをコピーした命令に置き換えます。Importer の案内に沿って HID-Project を用意し、Arduino Leonardo など USB マウスをエミュレートできるボードに書き込みます。Arduino UNO は非対応です。
+3. Arduino を Switch につなぎ、はじプロのプログラム画面で空き領域を用意します。必要に応じて Importer の `codeX` と `codeYorZ` を調整し、開始ボタンまたは No Button Mode で取り込みを開始します。
+
+モノは「うごく」「こわれる」「こわす」をオフにして作ります。Importer は設定操作でモノをロックします。あとから編集する場合は、モノのロックを解除してください。グループはモノごとのワールド座標・回転・大きさに展開します。テクスチャとカメラの設定は入りません。1回の作業枠は19列×11行で最大209個です。既存のノードンも含め、ゲーム内では512個までです。ボードの容量によっては、さらに小分けにする必要があります。
+
+[Arduino 用29バイト形式](docs/arduino-format.ja.md) は、一般公開されていない Arduino 用スクリプト AG3D と同じ形式です。
 
 マイコンなどで Switch を操作するのは任天堂が認めた使い方ではありません。自己責任で行ってください。
 
