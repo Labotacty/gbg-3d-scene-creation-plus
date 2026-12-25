@@ -31,7 +31,7 @@ const cube = editorObject({
   type: "cube",
   parent: group,
   position: { x: 1.234567, y: -2.345678, z: 3.456789 },
-  rotation: { x: 0.1, y: 0.2, z: 0.3 },
+  rotation: { x: 0.21537362969610024, y: 0.2, z: 0.3 },
   scale: { x: 1, y: 2, z: 3 },
 });
 cube.userData.texturePreviews = [{
@@ -79,7 +79,8 @@ assert.equal(scene.objects.length, 2);
 assert.deepEqual(scene.objects[0].pos, [0, 0, 0], "groups retain neutral transforms");
 assert.deepEqual(scene.objects[0].scl, [1, 1, 1]);
 assert.equal(scene.objects[1].parent, "group-id");
-assert.deepEqual(scene.objects[1].pos, [1.2346, -2.3457, 3.4568]);
+assert.deepEqual(scene.objects[1].pos, [1.234567, -2.345678, 3.456789]);
+assert.equal(scene.objects[1].rot[0], 0.21537362969610024);
 assert.equal(scene.textureAssets, undefined, "history snapshots omit binary texture assets");
 assert.equal(scene.objects[1].texturePreviews[0].assetId, "texture-1");
 assert.deepEqual(scene.objects[1].texturePreviews[0].faces, ["x+", "z+"]);
@@ -92,7 +93,7 @@ assert.deepEqual(normalizeGameCamera({ pos: [110, null, -105], fovH: 180 }), {
 });
 assert.ok(Math.abs(horizontalToVerticalFov(90) - 58.715507085582544) < 1e-10);
 
-console.log("PASS: scene serialization hierarchy, rounding, and group compatibility");
+console.log("PASS: scene serialization hierarchy, numeric precision, and group compatibility");
 
 cube.position.x = NaN;
 cube.rotation.y = NaN;
