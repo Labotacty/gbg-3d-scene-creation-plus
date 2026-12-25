@@ -19,10 +19,10 @@ This is an unofficial tool with no affiliation with Nintendo.
 The simplest option is [ArduiNodon Importer v1.2](https://github.com/zertolurian/gbg-arduinodon) by Zert. The Importer is distributed separately.
 
 1. Open **View Report** and choose **Copy ArduiNodon Commands**. You can also save the commands to a file.
-2. Open the Importer in the Arduino IDE and replace the sample in `NODON CODE SPACE` with the copied commands. Install HID-Project as directed by the Importer and upload the sketch to a board with native USB mouse emulation, such as the Arduino Leonardo. The Arduino UNO is unsupported.
-3. Connect the Arduino to the Switch and prepare an empty area on the Game Builder Garage programming screen. Adjust the Importer's `codeX` and `codeYorZ` if needed. Start the import using the configured button or No Button Mode.
+2. Download `ArduiNodon-Importer_v1-2.ino` from the Importer repository, place it in a folder named `ArduiNodon-Importer_v1-2`, and open it in the Arduino IDE. Paste the copied commands at a `//PASTE YOUR NODON CODE HERE` line in `NODON CODE SPACE`. Install HID-Project as directed by the Importer and upload the sketch to a board with native USB mouse emulation, such as the Arduino Leonardo. The Arduino UNO is unsupported.
+3. Connect the Arduino to the Switch and prepare an empty area on the Game Builder Garage programming screen. Adjust the Importer's `codeX` and `codeYorZ` if needed. Start the import using the configured button or No Button Mode. To enable No Button Mode, uncomment the `#define NO_BUTTON` and `#define NO_BUTTON_DELAY` lines near the top of the sketch before uploading. See the [Importer instructions](https://github.com/zertolurian/gbg-arduinodon) for details.
 
-Objects are created with Movable, Destructible, and Destructive turned off. The Importer locks objects during setup. Unlock them in the game before editing them later. Grouped objects are exported with their world position, rotation, and size. The export creates Texture Nodon, sets their faces, fills each with its most frequent nontransparent color (or leaves a fully transparent image transparent), and connects them to objects. Up to eight objects sharing the same image data and faces use one Texture Nodon. Texture size and rotation keep their defaults. Texture position matches the first linked object (unverified on hardware). Use the PNGs in the ZIP as references to draw the images in the game. Camera settings are excluded.
+Objects are created with Movable, Destructible, and Destructive turned off. Objects with a hidden body also have Visible turned off. The Importer locks objects during setup. Unlock them in the game before editing them later. Grouped objects are exported with their world position, rotation, and size. The export creates Texture Nodon, sets their faces, fills each with its most frequent nontransparent color (or leaves a fully transparent image transparent), and connects them to objects. Up to eight objects sharing the same image data and faces use one Texture Nodon. Texture size and rotation keep their defaults. Texture position matches the first linked object (unverified on hardware). Use the PNGs in the ZIP as references to draw the images in the game. Camera settings are excluded.
 
 The 19-column by 11-row workspace holds up to 209 objects and textures combined per run. The game allows up to 512 Nodon including existing ones, with a limit of 128 Texture Nodon. Board capacity may require smaller batches.
 
@@ -40,8 +40,8 @@ The ZIP is a manual reference. Apply the textures manually in the game. Preview 
 
 ## Create a scene with AI
 
-1. Install Node.js 24 with npm, then run `npm install` in the extracted project folder. The standalone HTML editor does not require installation.
-2. Open this folder as the project in Claude Code or Codex. Claude Code uses `.mcp.json`, and Codex uses `.codex/config.toml`. Follow the client prompts to review the project and enable the `gbg-scene` MCP server. [Claude Code setup](https://code.claude.com/docs/en/mcp) · [Codex setup](https://learn.chatgpt.com/docs/extend/mcp?surface=cli)
+1. Install Node.js 24 with npm, then run `npm install` in the extracted project folder. The standalone HTML editor does not require installation. npm 11 may warn about the `esbuild` install script. The build and tests pass without changing that setting.
+2. Open the repository folder itself as the project in Claude Code or Codex. Opening its parent folder does not load this repository’s MCP configuration. Claude Code uses `.mcp.json`, and Codex uses `.codex/config.toml`. Follow the client prompts to review the project and enable the `gbg-scene` MCP server. [Claude Code setup](https://code.claude.com/docs/en/mcp) · [Codex setup](https://learn.chatgpt.com/docs/extend/mcp?surface=cli)
 3. Ask the AI for a scene. The AI follows [AGENTS.md](AGENTS.md) to create, validate, and save it as JSON under the project data/ folder using MCP.
 
 Example prompts
