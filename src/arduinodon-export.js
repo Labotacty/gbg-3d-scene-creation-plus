@@ -4,6 +4,9 @@ import { getTextureBindings } from "./texture-preview.js";
 
 export const ARDUINODON_COLUMNS = 19;
 export const ARDUINODON_ROWS = 11;
+// ArduiNodon UI v1.6 permanently reserves (17,0) and (18,0).
+const RESERVED_TOP_ROW_CELLS = 2;
+export const ARDUINODON_GRID_LIMIT = ARDUINODON_COLUMNS * ARDUINODON_ROWS - RESERVED_TOP_ROW_CELLS;
 const GAME_NODON_LIMIT = 512;
 const MAX_TEXTURE_CONNECTIONS = 8;
 const MAX_TEXTURE_NODONS = 128;
@@ -40,7 +43,9 @@ function dominantImporterColor(pixels) {
 }
 
 function importerGridCell(index) {
-  return [index % ARDUINODON_COLUMNS, Math.floor(index / ARDUINODON_COLUMNS)];
+  const topRowCapacity = ARDUINODON_COLUMNS - RESERVED_TOP_ROW_CELLS;
+  const offset = index < topRowCapacity ? index : index + RESERVED_TOP_ROW_CELLS;
+  return [offset % ARDUINODON_COLUMNS, Math.floor(offset / ARDUINODON_COLUMNS)];
 }
 
 function planImporterTextures(objects, getTextureAsset, issues) {
@@ -96,9 +101,8 @@ export async function createArduinodonExport({ THREE, world, objects, getTexture
   if (total > GAME_NODON_LIMIT) {
     issues.push({ key: "arduinodon.gameLimit", count: total, limit: GAME_NODON_LIMIT });
   }
-  const gridLimit = ARDUINODON_COLUMNS * ARDUINODON_ROWS;
-  if (total > gridLimit) {
-    issues.push({ key: "arduinodon.gridLimit", count: total, limit: gridLimit });
+  if (total > ARDUINODON_GRID_LIMIT) {
+    issues.push({ key: "arduinodon.gridLimit", count: total, limit: ARDUINODON_GRID_LIMIT });
   }
   if (issues.length) return { objectCount, textureCount, issues, commands: "" };
 

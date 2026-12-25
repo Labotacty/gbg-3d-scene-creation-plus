@@ -24,7 +24,7 @@ The simplest option is [ArduiNodon Importer v1.2](https://github.com/zertolurian
 
 Objects are created with Movable, Destructible, and Destructive turned off. Objects with a hidden body also have Visible turned off. The Importer locks objects during setup. Unlock them in the game before editing them later. Grouped objects are exported with their world position, rotation, and size. The export creates Texture Nodon, sets their faces, fills each with its most frequent nontransparent color (or leaves a fully transparent image transparent), and connects them to objects. Up to eight objects sharing the same image data and faces use one Texture Nodon. Texture size and rotation keep their defaults. Texture position matches the first linked object (unverified on hardware). Use the PNGs in the ZIP as references to draw the images in the game. Camera settings are excluded.
 
-The 19-column by 11-row workspace holds up to 209 objects and textures combined per run. The game allows up to 512 Nodon including existing ones, with a limit of 128 Texture Nodon. Board capacity may require smaller batches.
+The 19-column by 11-row workspace holds up to 207 objects and textures combined per run. The top-left cell is (0,0), and cells (17,0) and (18,0) are unavailable. The game allows up to 512 Nodon including existing ones, with a limit of 128 Texture Nodon. Board capacity may require smaller batches.
 
 The [29-byte Arduino format](docs/arduino-format.md) is the same format used by AG3D, an Arduino script that is not publicly distributed.
 

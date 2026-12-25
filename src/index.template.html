@@ -2470,7 +2470,7 @@
           readTexturePixels: async asset => (await readTextureImage(asset.data, asset.device)).pixels,
         });
         if (!summary.isConnected) return;
-        summary.textContent = tr("arduinodon.count", { count: objectCount, textures: textureCount });
+        summary.textContent = tr("arduinodon.count", { count: objectCount, textures: textureCount, limit: ARDUINODON_GRID_LIMIT });
         const visibilityNote = document.createElement("div");
         visibilityNote.textContent = tr("arduinodon.visibility");
         summary.append(visibilityNote);
