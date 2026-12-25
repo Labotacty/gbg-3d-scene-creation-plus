@@ -152,8 +152,9 @@ export async function createArduinodonExport({ THREE, world, objects, getTexture
     locations[index] = location;
     const shape = getArduinoShapeCode(type);
     const color = closestColorCode(object.userData.color ?? "#ffffff");
-    // Visible and solid, with movement and all four break/breakable masks off.
-    creates.push(`createObjectNodon(${gridX},${gridY},${shape},1,1,0,0,0,0,0,0,0,${color});`);
+    const visible = object.userData.textureBodyVisible === false ? 0 : 1;
+    // Solid, with movement and all four break/breakable masks off.
+    creates.push(`createObjectNodon(${gridX},${gridY},${shape},${visible},1,0,0,0,0,0,0,0,${color});`);
     const values = [...dimensions, ...degrees, ...location].map(formatImporterNumber);
     edits.push(`editObject(${[gridX, gridY, ...values].join(",")});`);
   });

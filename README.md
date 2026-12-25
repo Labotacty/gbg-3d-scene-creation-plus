@@ -19,10 +19,10 @@ Borri-es の GBG 3D Scene Creation を元にした、Labotacty による非公�
 手軽な方法は、Zert さん作の [ArduiNodon Importer v1.2](https://github.com/zertolurian/gbg-arduinodon) を使うことです。Importer 本体は同梱していません。
 
 1. エディターの **一覧レポート** で **ArduiNodon 用の命令をコピー** を選びます。ファイルに保存することもできます。
-2. Arduino IDE で Importer を開き、`NODON CODE SPACE` 内のサンプルをコピーした命令に置き換えます。Importer の案内に沿って HID-Project を用意し、Arduino Leonardo など USB マウスをエミュレートできるボードに書き込みます。Arduino UNO は非対応です。
-3. Arduino を Switch につなぎ、はじプロのプログラム画面で空き領域を用意します。必要に応じて Importer の `codeX` と `codeYorZ` を調整し、開始ボタンまたは No Button Mode で取り込みを開始します。
+2. 配布元から `ArduiNodon-Importer_v1-2.ino` をダウンロードし、`ArduiNodon-Importer_v1-2` フォルダーに入れて Arduino IDE で開きます。`NODON CODE SPACE` 内の `//PASTE YOUR NODON CODE HERE` の行にコピーした命令を貼り付けます。Importer の案内に沿って HID-Project を用意し、Arduino Leonardo など USB マウスをエミュレートできるボードに書き込みます。Arduino UNO は非対応です。
+3. Arduino を Switch につなぎ、はじプロのプログラム画面で空き領域を用意します。必要に応じて Importer の `codeX` と `codeYorZ` を調整し、開始ボタンまたは No Button Mode で取り込みを開始します。No Button Mode を使うには、書き込む前にスケッチ上部の `#define NO_BUTTON` と `#define NO_BUTTON_DELAY` の2行をコメント解除します。詳細は [Importer の説明](https://github.com/zertolurian/gbg-arduinodon) を参照してください。
 
-モノは「うごく」「こわれる」「こわす」をオフにして作ります。Importer は設定操作でモノをロックします。あとから編集する場合は、モノのロックを解除してください。グループはモノごとのワールド座標・回転・大きさに展開します。テクスチャはノードンを作り、面を設定し、透明以外で最も多い色（全透明なら透明）で塗ってからモノとれんけつします。同じ画像データと面の組は8個のモノまで共用します。サイズと回転は初期値です。位置は各テクスチャの最初の接続先に合わせます（実機未確認）。絵は ZIP の PNG を見ながらゲーム内で描いてください。カメラの設定は入りません。
+モノは「うごく」「こわれる」「こわす」をオフにして作ります。「モノ本体: 見えない」のモノは「見える」もオフにします。Importer は設定操作でモノをロックします。あとから編集する場合は、モノのロックを解除してください。グループはモノごとのワールド座標・回転・大きさに展開します。テクスチャはノードンを作り、面を設定し、透明以外で最も多い色（全透明なら透明）で塗ってからモノとれんけつします。同じ画像データと面の組は8個のモノまで共用します。サイズと回転は初期値です。位置は各テクスチャの最初の接続先に合わせます（実機未確認）。絵は ZIP の PNG を見ながらゲーム内で描いてください。カメラの設定は入りません。
 
 1回の作業枠は19列×11行で、モノとテクスチャを合計して最大209個です。既存のノードンを含めてゲーム内では512個まで、テクスチャは128個までです。ボードの容量によっては、さらに小分けにする必要があります。
 
@@ -40,8 +40,8 @@ ZIP は手作業用です。テクスチャはゲーム内で手作業で貼り�
 
 ## AI で作る
 
-1. Node.js 24（npm 付き）を用意し、展開したフォルダーの直下で `npm install` を実行します。HTML エディターだけ使う場合はインストール不要です。
-2. このフォルダーをプロジェクトとして Claude Code または Codex で開きます。Claude Code は `.mcp.json`、Codex は `.codex/config.toml` の `gbg-scene` を使います。初回はクライアントの案内に沿って、プロジェクトと MCP を確認してください。 [Claude Code の設定](https://code.claude.com/docs/en/mcp) · [Codex の設定](https://learn.chatgpt.com/docs/extend/mcp?surface=cli)
+1. Node.js 24（npm 付き）を用意し、展開したフォルダーの直下で `npm install` を実行します。HTML エディターだけ使う場合はインストール不要です。npm 11 では `esbuild` のインストールスクリプトについて警告が出ることがあります。そのままでビルドとテストは通ります。
+2. リポジトリのフォルダー自体をプロジェクトとして Claude Code または Codex で開きます。親フォルダーから開くと、このリポジトリの MCP 設定が読み込まれません。Claude Code は `.mcp.json`、Codex は `.codex/config.toml` の `gbg-scene` を使います。初回はクライアントの案内に沿って、プロジェクトと MCP を確認してください。 [Claude Code の設定](https://code.claude.com/docs/en/mcp) · [Codex の設定](https://learn.chatgpt.com/docs/extend/mcp?surface=cli)
 3. AI に作りたいシーンを頼みます。AI は [AGENTS.md](AGENTS.md) の手順に沿って MCP で作成・検証し、フォルダー内の `data/` にシーン JSON を保存します。
 
 依頼例

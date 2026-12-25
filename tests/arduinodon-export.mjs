@@ -53,6 +53,9 @@ for (const file of ["little-observatory", "trail-markers"]) {
       "editObject(3,0,0,0,0,0,0,0,-1,1,0);",
       "editObject(4,0,0,0,0,0,0,0,1,1,0);",
     ] : [];
+    if (file === "trail-markers") {
+      assert.equal(lines[2], "createObjectNodon(2,0,0,0,1,0,0,0,0,0,0,0,11);");
+    }
     const objectCount = scene.objects.length;
     const editStart = objectCount + textures.length + connections.length;
     assert.equal(exportResult.textureCount, textures.length);
@@ -62,8 +65,9 @@ for (const file of ["little-observatory", "trail-markers"]) {
     scene.objects.forEach((object, index) => {
       const shape = baseline[index * 29];
       const color = baseline[index * 29 + 1];
+      const visible = object.textureBodyVisible === false ? 0 : 1;
       assert.deepEqual(args(lines[index], "createObjectNodon"),
-        [index, 0, shape, 1, 1, 0, 0, 0, 0, 0, 0, 0, color]);
+        [index, 0, shape, visible, 1, 0, 0, 0, 0, 0, 0, 0, color]);
       assert.deepEqual(args(lines[editStart + index], "editObject"),
         [index, 0, ...object.scl, ...object.rot.map(THREE.MathUtils.radToDeg), ...object.pos]);
     });

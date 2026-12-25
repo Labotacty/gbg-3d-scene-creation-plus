@@ -334,7 +334,7 @@
               id="sunDir_s"
               min="-180"
               max="180"
-              value="-130"
+              value="45"
             />
             <input type="number" id="sunDir_n" value="45" />
           </div>
@@ -345,7 +345,7 @@
               id="sunHeight_s"
               min="-90"
               max="90"
-              value="52"
+              value="45"
             />
             <input type="number" id="sunHeight_n" value="45" />
           </div>
@@ -1905,7 +1905,7 @@
             ((a.style.display = "flex"),
               (a.querySelector("label").innerText = tr("properties.colorAll")),
               (document.getElementById("obj-color-picker").value =
-                getBatchTargets()[0]?.userData.color || "#DDDDDD"),
+                (getBatchTargets()[0]?.userData.color || "#DDDDDD").toUpperCase()),
               (r.style.display = "block"),
               (r.innerText = tr("selection.count", { count: selectedObjects.size })));
             let t = new THREE.Box3(),
@@ -1926,7 +1926,7 @@
               (a.querySelector("label").innerText = tr("properties.color")),
               (r.style.display = "none"),
               (document.getElementById("obj-color-picker").value =
-                e.userData.color),
+                e.userData.color.toUpperCase()),
               e.getWorldPosition(groupProxy.position));
             var n = document.getElementById("globalEulerOrder").value;
             (groupProxy.rotation.set(
@@ -2471,6 +2471,9 @@
         });
         if (!summary.isConnected) return;
         summary.textContent = tr("arduinodon.count", { count: objectCount, textures: textureCount });
+        const visibilityNote = document.createElement("div");
+        visibilityNote.textContent = tr("arduinodon.visibility");
+        summary.append(visibilityNote);
         for (const { key, ...params } of issues) {
           const warning = document.createElement("div");
           warning.className = "warning";
@@ -2786,7 +2789,7 @@
                       commitState(),
                       selectedObject === l &&
                         (document.getElementById("obj-color-picker").value =
-                          e.target.value));
+                          e.target.value.toUpperCase()));
                   }),
                   s.appendChild(e)));
               if (l.userData.type !== "group") {
