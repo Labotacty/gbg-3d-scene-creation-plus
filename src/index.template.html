@@ -802,7 +802,6 @@
           refreshLocalizedEditorUi();
         });
       /* __ARDUINO_FORMAT__ */
-      /* __ARDUINODON_EXPORT__ */
       let scene = new THREE.Scene(),
         container = document.getElementById("canvas-container"),
         camera = new THREE.PerspectiveCamera(
@@ -1586,6 +1585,7 @@
       /* __TEXTURE_ASSETS__ */
       /* __TEXTURE_EXPORT__ */
       /* __DEVICE_TEXTURES__ */
+      /* __ARDUINODON_EXPORT__ */
       /* __DEVICE_PNG__ */
       const textureAssets = new Map();
       let pendingTextureAssetId = null;
@@ -2457,21 +2457,28 @@
           t.append(warning);
         }
       }
-      function getArduinodonExport() {
-        return createArduinodonExport({ THREE, world: worldLHS, objects: currentReportList });
-      }
-      function renderArduinodonExportSummary() {
-        const { objectCount, issues, commands } = getArduinodonExport();
+      let arduinodonCommands = "";
+      async function renderArduinodonExportSummary() {
         const summary = document.getElementById("arduinodon-export-summary");
-        summary.textContent = tr("arduinodon.count", { count: objectCount });
+        const buttons = ["btn-copy-arduinodon", "btn-save-arduinodon"].map(id => document.getElementById(id));
+        arduinodonCommands = "";
+        buttons.forEach(button => { button.disabled = true; });
+        summary.textContent = tr("arduinodon.preparing");
+        const { objectCount, textureCount, issues, commands } = await createArduinodonExport({
+          THREE, world: worldLHS, objects: currentReportList,
+          getTextureAsset: id => textureAssets.get(id),
+          readTexturePixels: async asset => (await readTextureImage(asset.data, asset.device)).pixels,
+        });
+        if (!summary.isConnected) return;
+        summary.textContent = tr("arduinodon.count", { count: objectCount, textures: textureCount });
         for (const { key, ...params } of issues) {
           const warning = document.createElement("div");
           warning.className = "warning";
           warning.textContent = tr(key, params);
           summary.append(warning);
         }
-        document.getElementById("btn-copy-arduinodon").disabled = !commands;
-        document.getElementById("btn-save-arduinodon").disabled = !commands;
+        arduinodonCommands = commands;
+        buttons.forEach(button => { button.disabled = !commands; });
       }
       function generateArduinoString() {
         return generateArduinoStringFromScene(JSON.parse(serialize()));
@@ -2984,12 +2991,10 @@
       window.copyArduinoToClipboard = () => copyExportText(generateArduinoString(), "btn-copy-arduino");
       window.downloadArduinoExport = () => downloadExportText(generateArduinoString(), "gbg-arduino-data.txt");
       window.copyArduinodonExport = () => {
-        const { commands } = getArduinodonExport();
-        if (commands) return copyExportText(commands, "btn-copy-arduinodon");
+        if (arduinodonCommands) return copyExportText(arduinodonCommands, "btn-copy-arduinodon");
       };
       window.downloadArduinodonExport = () => {
-        const { commands } = getArduinodonExport();
-        if (commands) downloadExportText(commands, "gbg-arduinodon-commands.txt");
+        if (arduinodonCommands) downloadExportText(arduinodonCommands, "gbg-arduinodon-commands.txt");
       };
       ((window.autoSave = () => {
           isLoading || autosavePaused ||

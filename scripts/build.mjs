@@ -23,7 +23,7 @@ const gameCameraFile = "src/game-camera.js";
 let template = await readFile(templateFile, "utf8");
 const styles = await readFile(stylesFile, "utf8");
 function embedModule(source) {
-  return source.replace(/^import .* from "\.\/(?:scene-loading|arduino-format)\.js";\r?\n/gm, "").replace(/^export /gm, "").trim();
+  return source.replace(/^import .* from "\.\/(?:scene-loading|arduino-format|device-textures|texture-preview)\.js";\r?\n/gm, "").replace(/^export /gm, "").trim();
 }
 
 const localizationModule = await readFile(localizationFile, "utf8");

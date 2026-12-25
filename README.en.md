@@ -22,7 +22,9 @@ The simplest option is [ArduiNodon Importer v1.2](https://github.com/zertolurian
 2. Open the Importer in the Arduino IDE and replace the sample in `NODON CODE SPACE` with the copied commands. Install HID-Project as directed by the Importer and upload the sketch to a board with native USB mouse emulation, such as the Arduino Leonardo. The Arduino UNO is unsupported.
 3. Connect the Arduino to the Switch and prepare an empty area on the Game Builder Garage programming screen. Adjust the Importer's `codeX` and `codeYorZ` if needed. Start the import using the configured button or No Button Mode.
 
-Objects are created with Movable, Destructible, and Destructive turned off. The Importer locks objects during setup. Unlock them in the game before editing them later. Grouped objects are exported with their world position, rotation, and size. Textures and camera settings are excluded. The 19-column by 11-row workspace holds up to 209 objects per run. The game limit is 512 Nodon including existing ones. Board capacity may require smaller batches.
+Objects are created with Movable, Destructible, and Destructive turned off. The Importer locks objects during setup. Unlock them in the game before editing them later. Grouped objects are exported with their world position, rotation, and size. The export creates Texture Nodon, sets their faces, fills each with its most frequent nontransparent color (or leaves a fully transparent image transparent), and connects them to objects. Up to eight objects sharing the same image data and faces use one Texture Nodon. Texture size and rotation keep their defaults. Texture position matches the first linked object (unverified on hardware). Use the PNGs in the ZIP as references to draw the images in the game. Camera settings are excluded.
+
+The 19-column by 11-row workspace holds up to 209 objects and textures combined per run. The game allows up to 512 Nodon including existing ones, with a limit of 128 Texture Nodon. Board capacity may require smaller batches.
 
 The [29-byte Arduino format](docs/arduino-format.md) is the same format used by AG3D, an Arduino script that is not publicly distributed.
 
