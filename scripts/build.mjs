@@ -65,6 +65,7 @@ const embeddedModules = {
   "/* __SELECTION_TOOLS__ */": embedModule(selectionToolsModule),
   "/* __SCENE_CONSTRAINTS__ */": embedModule(sceneConstraintsModule),
   "/* __SCENE_LOADING__ */": embedModule(await readFile("src/scene-loading.js", "utf8")),
+  "/* __TRANSFORM_INPUTS__ */": embedModule(await readFile("src/transform-inputs.js", "utf8")),
   "/* __SCENE_SERIALIZATION__ */": embedModule(sceneSerializationModule),
   "/* __OBJECT_GEOMETRY__ */": embedModule(objectGeometryModule),
   "/* __HISTORY_MANAGER__ */": embedModule(historyManagerModule),

@@ -2,8 +2,6 @@ import { normalizeSceneGlobals, sceneNumber } from "./scene-loading.js";
 
 /** Scene graph to GBG scene-data conversion. */
 export function createSceneSerializer({ world, getGlobals, getCamera, getTextureAssets = () => ({}) }) {
-  const round = (value) => Math.round(value * 10_000) / 10_000;
-
   function serialize({ includeTextureAssets = false } = {}) {
     const scene = { globals: normalizeSceneGlobals(getGlobals()), objects: [] };
     if (getCamera) scene.camera = getCamera();
@@ -35,10 +33,10 @@ export function createSceneSerializer({ world, getGlobals, getCamera, getTexture
           : undefined,
         pos: isGroup
           ? [0, 0, 0]
-          : [round(sceneNumber(object.position.x, 0)), round(sceneNumber(object.position.y, 0)), round(sceneNumber(object.position.z, 0))],
+          : [sceneNumber(object.position.x, 0), sceneNumber(object.position.y, 0), sceneNumber(object.position.z, 0)],
         rot: isGroup
           ? [0, 0, 0]
-          : [round(sceneNumber(object.rotation.x, 0)), round(sceneNumber(object.rotation.y, 0)), round(sceneNumber(object.rotation.z, 0))],
+          : [sceneNumber(object.rotation.x, 0), sceneNumber(object.rotation.y, 0), sceneNumber(object.rotation.z, 0)],
         scl: isGroup
           ? [1, 1, 1]
           : [sceneNumber(object.scale.x, 1), sceneNumber(object.scale.y, 1), sceneNumber(object.scale.z, 1)],

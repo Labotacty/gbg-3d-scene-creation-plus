@@ -2082,7 +2082,7 @@ SOFTWARE.
               min="-100"
               max="100"
               step="0.1"
-            /><input type="number" id="px_n" min="-100" max="100" step="0.1" />
+            /><input type="number" id="px_n" min="-100" max="100" step="any" />
           </div>
           <div class="ctrl-row">
             <label data-i18n="properties.positionY">位置 Y</label
@@ -2092,7 +2092,7 @@ SOFTWARE.
               min="-100"
               max="100"
               step="0.1"
-            /><input type="number" id="py_n" min="-100" max="100" step="0.1" />
+            /><input type="number" id="py_n" min="-100" max="100" step="any" />
           </div>
           <div class="ctrl-row">
             <label data-i18n="properties.positionZ">位置 Z</label
@@ -2102,7 +2102,7 @@ SOFTWARE.
               min="-100"
               max="100"
               step="0.1"
-            /><input type="number" id="pz_n" min="-100" max="100" step="0.1" />
+            /><input type="number" id="pz_n" min="-100" max="100" step="any" />
           </div>
           <hr style="border: 0; border-top: 1px solid #333; margin: 10px 0" />
           <!-- 3. ROTATION -->
@@ -2114,7 +2114,7 @@ SOFTWARE.
               min="-180"
               max="180"
               step="0.1"
-            /><input type="number" id="rx_n" step="0.1" />
+            /><input type="number" id="rx_n" step="any" />
           </div>
           <div class="ctrl-row">
             <label data-i18n="properties.rotationY">回転 Y°</label
@@ -2124,7 +2124,7 @@ SOFTWARE.
               min="-180"
               max="180"
               step="0.1"
-            /><input type="number" id="ry_n" step="0.1" />
+            /><input type="number" id="ry_n" step="any" />
           </div>
           <div class="ctrl-row">
             <label data-i18n="properties.rotationZ">回転 Z°</label
@@ -2134,7 +2134,7 @@ SOFTWARE.
               min="-180"
               max="180"
               step="0.1"
-            /><input type="number" id="rz_n" step="0.1" />
+            /><input type="number" id="rz_n" step="any" />
           </div>
           <div class="btn-group" style="grid-template-columns: repeat(2, 1fr); margin-top: 12px">
             <button type="button" onclick="resetSelectedTransform('position')" data-i18n="properties.resetPosition">位置をリセット</button>
@@ -6052,7 +6052,7 @@ function createLocalizer({
         refreshTree();
         syncTexturePanel();
         if (selectedObject) {
-          syncUI();
+          syncSizeWarnings();
           const colorLabel = document.querySelector("#row-prop-color label");
           const scaleInfo = document.getElementById("scale-info");
           if (colorLabel)
@@ -7044,7 +7044,7 @@ function createSceneConstraints({ THREE }) {
                 groupProxy.scale.copy(selectedObject.scale);
               }
             }
-            syncUI();
+            syncUI({ translate: "p", rotate: "r", scale: "s" }[transform.getMode()]);
           }
         }));
       let cylinderSideTex = (() => {
@@ -8336,45 +8336,38 @@ function createSelectionTools({
         let n = o.slice(Math.min(a, r), Math.max(a, r) + 1);
         t && (n = [...new Set([...selectedObjects, ...n])]), selectObjects(n, e);
       }
-      function syncUI() {
+      function syncUI(prefix, axes) {
         if (selectedObject) {
-          let e = selectedObject;
-          var t = (e, t) => {
-            var o = document.getElementById(e + "_s"),
-              e = document.getElementById(e + "_n");
-            (o && (o.value = t),
-              e &&
-                document.activeElement !== e &&
-                (e.value = e.id.startsWith("s") ? String(t) : parseFloat(t).toFixed(2)));
-          };
-          (t(
-            "px",
-            (e = "group" === selectedObject.userData.type || hasMultipleSelection() ? groupProxy : e)
-              .position.x,
-          ),
-            t("py", e.position.y),
-            t("pz", e.position.z),
-            t("rx", THREE.MathUtils.radToDeg(e.rotation.x)),
-            t("ry", THREE.MathUtils.radToDeg(e.rotation.y)),
-            t("rz", THREE.MathUtils.radToDeg(e.rotation.z)),
-            t("sx", e.scale.x),
-            t("sy", e.scale.y),
-            t("sz", e.scale.z));
-          let sizeWarningCount = 0;
-          for (const target of getBatchTargets()) {
-            texturePreviewManager.updateScale(target);
-            const invalidSize = hasOutOfRangeSize(target.scale);
-            if (invalidSize) sizeWarningCount += 1;
-            const mark = document.getElementById("tree-" + target.uuid)?.querySelector(".size-warning-mark");
-            if (mark) mark.hidden = !invalidSize;
+          const object = selectedObject.userData.type === "group" || hasMultipleSelection()
+            ? groupProxy : selectedObject;
+          if (!prefix || prefix === "p") syncTransformFields(document, "p", object.position, axes);
+          if (!prefix || prefix === "r") {
+            const degrees = {};
+            for (const axis of ["x", "y", "z"]) {
+              degrees[axis] = Number(THREE.MathUtils.radToDeg(object.rotation[axis]).toFixed(12));
+            }
+            syncTransformFields(document, "r", degrees, axes);
           }
-          const warning = document.getElementById("size-warning");
-          warning.hidden = sizeWarningCount === 0;
-          const label = sizeWarningCount > 1
-            ? tr("properties.sizeOutOfRangeMultiple", { count: sizeWarningCount })
-            : tr("properties.sizeOutOfRange");
-          if (warning.textContent !== label) warning.textContent = label;
+          if (prefix && prefix !== "s") return;
+          syncTransformFields(document, "s", object.scale, axes);
+          syncSizeWarnings();
         }
+      }
+      function syncSizeWarnings() {
+        let sizeWarningCount = 0;
+        for (const target of getBatchTargets()) {
+          texturePreviewManager.updateScale(target);
+          const invalidSize = hasOutOfRangeSize(target.scale);
+          if (invalidSize) sizeWarningCount += 1;
+          const mark = document.getElementById("tree-" + target.uuid)?.querySelector(".size-warning-mark");
+          if (mark) mark.hidden = !invalidSize;
+        }
+        const warning = document.getElementById("size-warning");
+        warning.hidden = sizeWarningCount === 0;
+        const label = sizeWarningCount > 1
+          ? tr("properties.sizeOutOfRangeMultiple", { count: sizeWarningCount })
+          : tr("properties.sizeOutOfRange");
+        if (warning.textContent !== label) warning.textContent = label;
       }
       function setObjectSize(object, axis, size) {
         const type = object.userData.type;
@@ -8409,26 +8402,29 @@ function createSelectionTools({
           setObjectSize(selectedObject, axis, size);
           groupProxy.scale.copy(selectedObject.scale);
         }
-        syncUI();
+        const type = selectedObject.userData.type;
+        const axes = axis === "all" || hasMultipleSelection() || type === "group" || type === "sphere"
+          ? undefined : type === "cylinder" && axis !== "y" ? ["x", "z"] : [axis];
+        syncUI("s", axes);
       }
-      function applyUI(a = !1) {
+      function applyTransformInput(kind, axis, value) {
         if (selectedObject) {
           const useProxy = hasMultipleSelection() || selectedObject.userData.type === "group";
           const position = useProxy ? groupProxy.position : selectedObject.position;
           const rotation = useProxy ? groupProxy.rotation : selectedObject.rotation;
           const order = document.getElementById("globalEulerOrder").value;
-          const numberInput = (id, fallback) => sceneNumber(document.getElementById(id + "_n").value, fallback);
-          let n = new THREE.Vector3(
-            numberInput("px", position.x), numberInput("py", position.y), numberInput("pz", position.z),
-          );
-          const s = new THREE.Euler(
-            THREE.MathUtils.degToRad(numberInput("rx", THREE.MathUtils.radToDeg(rotation.x))),
-            THREE.MathUtils.degToRad(numberInput("ry", THREE.MathUtils.radToDeg(rotation.y))),
-            THREE.MathUtils.degToRad(numberInput("rz", THREE.MathUtils.radToDeg(rotation.z))),
-            order,
-          );
-          n.clampScalar(-100, 100);
+          let n = position.clone();
+          const s = rotation.clone();
+          s.order = order;
+          if (kind === "p") {
+            if (axis) n[axis] = THREE.MathUtils.clamp(value, -100, 100);
+            else n.set(0, 0, 0);
+          } else {
+            if (axis) s[axis] = THREE.MathUtils.degToRad(value);
+            else s.set(0, 0, 0, order);
+          }
           if (useProxy) {
+            const rotationChanged = !s.equals(groupProxy.rotation);
             let t = new THREE.Vector3().subVectors(n, groupProxy.position),
               o = [];
             (hasMultipleSelection()
@@ -8445,10 +8441,7 @@ function createSelectionTools({
               (t = new THREE.Quaternion()
                 .copy(groupProxy.quaternion)
                 .multiply(proxyState.quat.clone().invert())),
-              (0.0001 < Math.abs(t.x) ||
-                0.0001 < Math.abs(t.y) ||
-                0.0001 < Math.abs(t.z) ||
-                0.0001 < Math.abs(t.w - 1)) &&
+              rotationChanged &&
                 ((t = new THREE.Quaternion(-t.x, -t.y, t.z, t.w)),
                 (n = new THREE.Vector3(
                   groupProxy.position.x,
@@ -8470,7 +8463,7 @@ function createSelectionTools({
               selectedObject.getWorldPosition(groupProxy.position),
               groupProxy.rotation.set(-s.x, -s.y, s.z, order),
               groupProxy.scale.copy(selectedObject.scale));
-          (syncUI(), a && !isLoading && commitState());
+          syncUI(kind, axis ? [axis] : undefined);
         }
       }
       window.resetSelectedTransform = (e) => {
@@ -8480,13 +8473,8 @@ function createSelectionTools({
           commitState();
           return;
         }
-        let t = (e, t) => {
-          ((document.getElementById(e + "_n").value = t),
-            (document.getElementById(e + "_s").value = t));
-        };
-        ("position" === e && (t("px", 0), t("py", 0), t("pz", 0)),
-          "rotation" === e && (t("rx", 0), t("ry", 0), t("rz", 0)),
-          applyUI(!0));
+        applyTransformInput(e === "position" ? "p" : "r", null, 0);
+        commitState();
       };
       window.focusSelected = () => {
         if (!selectedObject) return;
@@ -8601,7 +8589,7 @@ function createArrangementTools({ constrain }) {
               ? arrangementTools.distribute(o, t)
               : arrangementTools.align(o, t, r);
         a
-          ? (recenterMultiSelectionProxy(), updateSelectionHelpers(), syncUI(), commitState())
+          ? (recenterMultiSelectionProxy(), updateSelectionHelpers(), syncUI("p"), commitState())
           : alert(tr("error.arrangeSelection"));
       };
       function isInsideObject(e, t) {
@@ -8642,7 +8630,7 @@ function createArrangementTools({ constrain }) {
         }),
           recenterMultiSelectionProxy(),
           updateSelectionHelpers(),
-          syncUI(),
+          syncUI("p"),
           commitState());
       };
       function getArrayTotal() {
@@ -8909,10 +8897,30 @@ function createObjectGeometryFactory({ THREE }) {
       function generateArduinoString() {
         return generateArduinoStringFromScene(JSON.parse(serialize()));
       }
+      /** Connect one numeric field to its slider without copying the slider's rounded value back. */
+function bindTransformInput({ slider, field, apply, preview, commit }) {
+  slider.oninput = () => apply(slider.valueAsNumber);
+  slider.onchange = commit;
+  field.oninput = () => {
+    if (preview() && Number.isFinite(field.valueAsNumber)) apply(field.valueAsNumber);
+  };
+  field.onchange = () => {
+    if (!Number.isFinite(field.valueAsNumber)) return;
+    apply(field.valueAsNumber);
+    commit();
+  };
+}
+
+function syncTransformFields(document, prefix, values, axes = ["x", "y", "z"]) {
+  for (const axis of axes) {
+    const id = prefix + axis;
+    const field = document.getElementById(id + "_n");
+    document.getElementById(id + "_s").value = values[axis];
+    if (document.activeElement !== field) field.value = values[axis];
+  }
+}
       /** Scene graph to GBG scene-data conversion. */
 function createSceneSerializer({ world, getGlobals, getCamera, getTextureAssets = () => ({}) }) {
-  const round = (value) => Math.round(value * 10_000) / 10_000;
-
   function serialize({ includeTextureAssets = false } = {}) {
     const scene = { globals: normalizeSceneGlobals(getGlobals()), objects: [] };
     if (getCamera) scene.camera = getCamera();
@@ -8944,10 +8952,10 @@ function createSceneSerializer({ world, getGlobals, getCamera, getTextureAssets 
           : undefined,
         pos: isGroup
           ? [0, 0, 0]
-          : [round(sceneNumber(object.position.x, 0)), round(sceneNumber(object.position.y, 0)), round(sceneNumber(object.position.z, 0))],
+          : [sceneNumber(object.position.x, 0), sceneNumber(object.position.y, 0), sceneNumber(object.position.z, 0)],
         rot: isGroup
           ? [0, 0, 0]
-          : [round(sceneNumber(object.rotation.x, 0)), round(sceneNumber(object.rotation.y, 0)), round(sceneNumber(object.rotation.z, 0))],
+          : [sceneNumber(object.rotation.x, 0), sceneNumber(object.rotation.y, 0), sceneNumber(object.rotation.z, 0)],
         scl: isGroup
           ? [1, 1, 1]
           : [sceneNumber(object.scale.x, 1), sceneNumber(object.scale.y, 1), sceneNumber(object.scale.z, 1)],
@@ -9860,39 +9868,20 @@ function createKeyboardShortcuts({
           focus: () => window.focusSelected(),
         }).handleKeyDown,
         window.addEventListener("keydown", keyboardHandler)),
-        ["x", "y", "z"].forEach((axis) => {
-          const slider = document.getElementById("s" + axis + "_s");
-          const field = document.getElementById("s" + axis + "_n");
-          slider.oninput = () => applySizeInput(axis, slider.valueAsNumber);
-          slider.onchange = () => commitState();
-          field.oninput = () => {
-            if (selectedObject && !hasMultipleSelection() && selectedObject.userData.type !== "group") {
-              applySizeInput(axis, field.valueAsNumber);
-            }
-          };
-          field.onchange = () => {
-            if (!Number.isFinite(field.valueAsNumber)) return;
-            applySizeInput(axis, field.valueAsNumber);
-            commitState();
-          };
-          field.onblur = () => syncUI();
-        }),
-        ["px", "py", "pz", "rx", "ry", "rz"].forEach((e) => {
-          let t = document.getElementById(e + "_s"),
-            o = document.getElementById(e + "_n");
-          ((t.oninput = () => {
-            ((o.value = t.value), applyUI(!1));
-          }),
-            (t.onchange = () => {
-              commitState();
-            }),
-            (o.oninput = () => {
-              ((t.value = o.value),
-                "" !== o.value && "-" !== o.value && applyUI(!1));
-            }),
-            (o.onchange = () => {
-              (applyUI(!0), (o.value = t.value));
-            }));
+        ["p", "r", "s"].forEach((kind) => {
+          ["x", "y", "z"].forEach((axis) => {
+            const id = kind + axis;
+            bindTransformInput({
+              slider: document.getElementById(id + "_s"),
+              field: document.getElementById(id + "_n"),
+              apply: kind === "s"
+                ? (value) => applySizeInput(axis, value)
+                : (value) => applyTransformInput(kind, axis, value),
+              preview: () => kind !== "s" ||
+                (selectedObject && !hasMultipleSelection() && selectedObject.userData.type !== "group"),
+              commit: commitState,
+            });
+          });
         }),
         (window.duplicateSelected = () => {
           if (selectedObject) {
